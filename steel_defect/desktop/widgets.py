@@ -14,13 +14,29 @@ from ttkbootstrap.style import ThemeDefinition
 
 from ..runtime import open_path
 
-UI_FONTS = ("PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC",
-            "Source Han Sans SC", "WenQuanYi Micro Hei", "Helvetica Neue", "Segoe UI", "DejaVu Sans")
-MONO_FONTS = ("SF Mono", "Menlo", "Cascadia Mono", "Consolas", "JetBrains Mono",
-              "DejaVu Sans Mono", "Courier New")
+UI_FONTS = (
+    "PingFang SC",
+    "Microsoft YaHei UI",
+    "Microsoft YaHei",
+    "Noto Sans CJK SC",
+    "Source Han Sans SC",
+    "WenQuanYi Micro Hei",
+    "Helvetica Neue",
+    "Segoe UI",
+    "DejaVu Sans",
+)
+MONO_FONTS = ("SF Mono", "Menlo", "Cascadia Mono", "Consolas", "JetBrains Mono", "DejaVu Sans Mono", "Courier New")
 # matplotlib 中文字体候选（Windows / macOS / Linux）
-CJK_FONTS = ["Microsoft YaHei", "SimHei", "PingFang SC", "Heiti TC", "Arial Unicode MS",
-             "Noto Sans CJK SC", "WenQuanYi Micro Hei", "DejaVu Sans"]
+CJK_FONTS = [
+    "Microsoft YaHei",
+    "SimHei",
+    "PingFang SC",
+    "Heiti TC",
+    "Arial Unicode MS",
+    "Noto Sans CJK SC",
+    "WenQuanYi Micro Hei",
+    "DejaVu Sans",
+]
 
 IMAGE_TYPES = [("图片", "*.jpg *.jpeg *.png *.bmp *.tif *.tiff *.webp"), ("所有文件", "*.*")]
 MODEL_TYPES = [("PyTorch 权重", "*.pt"), ("所有文件", "*.*")]
@@ -29,22 +45,66 @@ VIDEO_TYPES = [("视频", "*.mp4 *.avi *.mkv *.mov"), ("所有文件", "*.*")]
 
 THEMES = {
     "dark": {
-        "ttk": dict(primary="#4f8cff", secondary="#2b323c", success="#2fb67c", info="#3fa7d6",
-                    warning="#e9a23b", danger="#e5534b", light="#c5ccd6", dark="#0b0e12",
-                    bg="#161b22", fg="#e6edf3", selectbg="#2d4a7a", selectfg="#ffffff",
-                    border="#2a313b", inputfg="#e6edf3", inputbg="#0f1318", active="#1f2630"),
-        "page": "#0d1117", "sidebar": "#0a0d12", "surface": "#161b22", "raised": "#1c222b",
-        "border": "#262d37", "text": "#e6edf3", "muted": "#8b949e", "subtle": "#5c6672",
-        "canvas": "#0a0d12", "nav_hover": "#141a22", "nav_active": "#1a2230",
+        "ttk": dict(
+            primary="#4f8cff",
+            secondary="#2b323c",
+            success="#2fb67c",
+            info="#3fa7d6",
+            warning="#e9a23b",
+            danger="#e5534b",
+            light="#c5ccd6",
+            dark="#0b0e12",
+            bg="#161b22",
+            fg="#e6edf3",
+            selectbg="#2d4a7a",
+            selectfg="#ffffff",
+            border="#2a313b",
+            inputfg="#e6edf3",
+            inputbg="#0f1318",
+            active="#1f2630",
+        ),
+        "page": "#0d1117",
+        "sidebar": "#0a0d12",
+        "surface": "#161b22",
+        "raised": "#1c222b",
+        "border": "#262d37",
+        "text": "#e6edf3",
+        "muted": "#8b949e",
+        "subtle": "#5c6672",
+        "canvas": "#0a0d12",
+        "nav_hover": "#141a22",
+        "nav_active": "#1a2230",
     },
     "light": {
-        "ttk": dict(primary="#2563eb", secondary="#64748b", success="#16a34a", info="#0891b2",
-                    warning="#d97706", danger="#dc2626", light="#f1f5f9", dark="#1e293b",
-                    bg="#ffffff", fg="#0f172a", selectbg="#dbe7ff", selectfg="#0f172a",
-                    border="#d5dbe3", inputfg="#0f172a", inputbg="#ffffff", active="#eef2f7"),
-        "page": "#f3f5f8", "sidebar": "#eaeef3", "surface": "#ffffff", "raised": "#f6f8fa",
-        "border": "#e1e6ed", "text": "#0f172a", "muted": "#5b6675", "subtle": "#94a3b8",
-        "canvas": "#eef1f5", "nav_hover": "#e1e7ef", "nav_active": "#d8e1ee",
+        "ttk": dict(
+            primary="#2563eb",
+            secondary="#64748b",
+            success="#16a34a",
+            info="#0891b2",
+            warning="#d97706",
+            danger="#dc2626",
+            light="#f1f5f9",
+            dark="#1e293b",
+            bg="#ffffff",
+            fg="#0f172a",
+            selectbg="#dbe7ff",
+            selectfg="#0f172a",
+            border="#d5dbe3",
+            inputfg="#0f172a",
+            inputbg="#ffffff",
+            active="#eef2f7",
+        ),
+        "page": "#f3f5f8",
+        "sidebar": "#eaeef3",
+        "surface": "#ffffff",
+        "raised": "#f6f8fa",
+        "border": "#e1e6ed",
+        "text": "#0f172a",
+        "muted": "#5b6675",
+        "subtle": "#94a3b8",
+        "canvas": "#eef1f5",
+        "nav_hover": "#e1e7ef",
+        "nav_active": "#d8e1ee",
     },
 }
 CHART_COLORS = ["#4f8cff", "#2fb67c", "#e9a23b", "#e5534b", "#a371f7", "#3fa7d6"]
@@ -101,13 +161,25 @@ class Widgets:
         if self.style.theme_use() != theme:
             self.style.theme_use(theme)
         p = self.palette
-        self.style.configure("Treeview", rowheight=int(self.fonts["body"].metrics("linespace") * 1.9),
-                             font=self.fonts["body"], background=p["surface"],
-                             fieldbackground=p["surface"], foreground=p["text"], borderwidth=0)
-        self.style.configure("Treeview.Heading", font=self.fonts["small_bold"],
-                             background=p["raised"], foreground=p["muted"], relief="flat")
-        self.style.map("Treeview", background=[("selected", p["ttk"]["selectbg"])],
-                       foreground=[("selected", p["ttk"]["selectfg"])])
+        self.style.configure(
+            "Treeview",
+            rowheight=int(self.fonts["body"].metrics("linespace") * 1.9),
+            font=self.fonts["body"],
+            background=p["surface"],
+            fieldbackground=p["surface"],
+            foreground=p["text"],
+            borderwidth=0,
+        )
+        self.style.configure(
+            "Treeview.Heading",
+            font=self.fonts["small_bold"],
+            background=p["raised"],
+            foreground=p["muted"],
+            relief="flat",
+        )
+        self.style.map(
+            "Treeview", background=[("selected", p["ttk"]["selectbg"])], foreground=[("selected", p["ttk"]["selectfg"])]
+        )
         alive = []
         for widget, options in self._painted:
             if widget.winfo_exists():
@@ -163,8 +235,9 @@ class Widgets:
                 if on_pick:
                     on_pick(path)
 
-        ttk.Button(row, text="浏览", command=browse, bootstyle="secondary",
-                   padding=(10, 4)).pack(side="left", padx=(8, 0))
+        ttk.Button(row, text="浏览", command=browse, bootstyle="secondary", padding=(10, 4)).pack(
+            side="left", padx=(8, 0)
+        )
         return row
 
     def model_field(self, parent, variable):
@@ -172,6 +245,7 @@ class Widgets:
             for other in self._model_vars:
                 if not other.get():
                     other.set(path)
+
         return self.field(parent, "模型权重 (.pt)", variable, filetypes=MODEL_TYPES, on_pick=share)
 
     def choice(self, parent, text, variable, values, width=10):
@@ -179,8 +253,7 @@ class Widgets:
         self.label(box, text, font="small", color="muted").pack(fill="x", pady=(0, 4))
         # 用 Menubutton 代替 Combobox：Tk 9 在 macOS 上把下拉框弹出层改成原生菜单，
         # ttkbootstrap 1.x 切换主题时重设该弹出层会直接报错
-        button = ttk.Menubutton(box, textvariable=variable, bootstyle="secondary", width=width,
-                                padding=(10, 6))
+        button = ttk.Menubutton(box, textvariable=variable, bootstyle="secondary", width=width, padding=(10, 6))
         menu = tk.Menu(button, tearoff=False)
         for value in values:
             menu.add_radiobutton(label=value, value=value, variable=variable)
@@ -191,8 +264,7 @@ class Widgets:
     def number(self, parent, text, variable, low, high, step=1, width=8):
         box = self.frame(parent)
         self.label(box, text, font="small", color="muted").pack(fill="x", pady=(0, 4))
-        ttk.Spinbox(box, from_=low, to=high, increment=step, textvariable=variable,
-                    width=width).pack(fill="x")
+        ttk.Spinbox(box, from_=low, to=high, increment=step, textvariable=variable, width=width).pack(fill="x")
         return box
 
     def conf_slider(self, parent, variable):
@@ -207,8 +279,9 @@ class Widgets:
             variable.set(round(min(max(snapped, 0.05), 0.95), 2))
             value.configure(text=f"{variable.get():.2f}")
 
-        ttk.Scale(parent, from_=0.05, to=0.95, value=variable.get(), command=changed,
-                  bootstyle="primary").pack(fill="x", pady=(0, 12))
+        ttk.Scale(parent, from_=0.05, to=0.95, value=variable.get(), command=changed, bootstyle="primary").pack(
+            fill="x", pady=(0, 12)
+        )
 
     def two_columns(self, parent, left, right):
         row = self.frame(parent)
@@ -325,8 +398,9 @@ class Widgets:
         canvas.delete("all")
         source = self._canvas_sources.get(canvas)
         if source is None:
-            canvas.create_text(width // 2, height // 2, text=canvas.placeholder,
-                               font=self.fonts["body"], fill=self.palette["subtle"])
+            canvas.create_text(
+                width // 2, height // 2, text=canvas.placeholder, font=self.fonts["body"], fill=self.palette["subtle"]
+            )
             return
         pil_img, resample = source
         ratio = min(width / pil_img.width, height / pil_img.height)

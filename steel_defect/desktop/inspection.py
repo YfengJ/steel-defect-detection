@@ -19,12 +19,12 @@ class InspectionPages:
         card, form = self.card(left, "检测设置")
         card.pack(fill="x")
         self.model_field(form, self.predict_model)
-        self.field(form, "待检测图片", self.predict_source, filetypes=IMAGE_TYPES,
-                   on_pick=self._preview_predict_source)
+        self.field(form, "待检测图片", self.predict_source, filetypes=IMAGE_TYPES, on_pick=self._preview_predict_source)
         self.conf_slider(form, self.predict_conf)
         self.choice(form, "推理设备", self.predict_device, self.device_choices).pack(fill="x", pady=(0, 16))
-        self.predict_button = ttk.Button(form, text="开始检测", command=self.tasks.start_prediction,
-                                         bootstyle="primary", padding=(10, 9))
+        self.predict_button = ttk.Button(
+            form, text="开始检测", command=self.tasks.start_prediction, bootstyle="primary", padding=(10, 9)
+        )
         self.predict_button.pack(fill="x")
 
         card, result = self.card(left, "检测结果")
@@ -36,9 +36,15 @@ class InspectionPages:
         tile.grid(row=0, column=0, sticky="ew", padx=(0, 6))
         tile, self.predict_best = self.stat_tile(tiles, "最高置信度")
         tile.grid(row=0, column=1, sticky="ew", padx=(6, 0))
-        box, self.predict_table = self.table(result, (
-            ("cls", "类别", 90, "w"), ("conf", "置信度", 70, "e"), ("size", "面积占比", 80, "e"),
-        ), height=5)
+        box, self.predict_table = self.table(
+            result,
+            (
+                ("cls", "类别", 90, "w"),
+                ("conf", "置信度", 70, "e"),
+                ("size", "面积占比", 80, "e"),
+            ),
+            height=5,
+        )
         box.pack(fill="both", expand=True)
         self.predict_output = self.label(result, "", font="small", color="muted", wraplength=290)
         self.predict_output.pack(fill="x", pady=(10, 0))
@@ -50,9 +56,15 @@ class InspectionPages:
         self.predict_view = tk.StringVar(value="result")
         self.predict_view_buttons = {}
         for key, text in (("source", "原图"), ("result", "检测结果")):
-            button = ttk.Radiobutton(switch, text=text, value=key, variable=self.predict_view,
-                                     command=self._switch_predict_view, bootstyle="primary-toolbutton",
-                                     padding=(12, 4))
+            button = ttk.Radiobutton(
+                switch,
+                text=text,
+                value=key,
+                variable=self.predict_view,
+                command=self._switch_predict_view,
+                bootstyle="primary-toolbutton",
+                padding=(12, 4),
+            )
             button.pack(side="left")
             self.predict_view_buttons[key] = button
         self.predict_canvas = self.image_canvas(viewer, "选择一张图片开始检测")
@@ -100,11 +112,18 @@ class InspectionPages:
         self.field(form, "图片文件夹", self.batch_data, kind="dir")
         self.conf_slider(form, self.batch_conf)
         self.choice(form, "推理设备", self.batch_device, self.device_choices).pack(fill="x", pady=(0, 16))
-        self.batch_button = ttk.Button(form, text="开始批量检测", command=self.tasks.start_batch_prediction,
-                                       bootstyle="primary", padding=(10, 9))
+        self.batch_button = ttk.Button(
+            form, text="开始批量检测", command=self.tasks.start_batch_prediction, bootstyle="primary", padding=(10, 9)
+        )
         self.batch_button.pack(fill="x")
-        self.batch_open = ttk.Button(form, text="打开输出目录", state="disabled", bootstyle="secondary",
-                                     padding=(10, 7), command=lambda: self._open_output(self._last_batch_dir))
+        self.batch_open = ttk.Button(
+            form,
+            text="打开输出目录",
+            state="disabled",
+            bootstyle="secondary",
+            padding=(10, 7),
+            command=lambda: self._open_output(self._last_batch_dir),
+        )
         self.batch_open.pack(fill="x", pady=(8, 0))
         self._last_batch_dir = None
 
@@ -131,10 +150,15 @@ class InspectionPages:
 
         card, inner = self.card(right, "逐图明细", subtitle="双击打开结果图")
         card.pack(fill="both", expand=True)
-        box, self.batch_table = self.table(inner, (
-            ("name", "文件", 220, "w"), ("count", "缺陷数", 70, "e"),
-            ("top", "主要类别", 100, "w"), ("best", "最高置信度", 100, "e"),
-        ))
+        box, self.batch_table = self.table(
+            inner,
+            (
+                ("name", "文件", 220, "w"),
+                ("count", "缺陷数", 70, "e"),
+                ("top", "主要类别", 100, "w"),
+                ("best", "最高置信度", 100, "e"),
+            ),
+        )
         box.pack(fill="both", expand=True)
         self.batch_table.bind("<Double-1>", self._open_batch_row)
 
@@ -150,8 +174,9 @@ class InspectionPages:
         self.batch_verdict.configure(text=verdict, fg=self.palette["ttk"].get(level, self.palette["text"]))
         self.batch_table.delete(*self.batch_table.get_children())
         for image in sorted(summary.images, key=lambda i: len(i.detections), reverse=True):
-            self.batch_table.insert("", "end", values=(
-                image.name, len(image.detections), image.top_class, format_conf(image.max_conf)))
+            self.batch_table.insert(
+                "", "end", values=(image.name, len(image.detections), image.top_class, format_conf(image.max_conf))
+            )
         self._draw_batch_charts()
 
     def _open_batch_row(self, _event):
@@ -187,8 +212,13 @@ class InspectionPages:
             fig = self.batch_conf_fig
             fig.clear()
             ax = fig.add_subplot()
-            ax.hist(confidences, bins=[i / 20 for i in range(21)], color=CHART_COLORS[1],
-                    edgecolor=self.palette["surface"], linewidth=1)
+            ax.hist(
+                confidences,
+                bins=[i / 20 for i in range(21)],
+                color=CHART_COLORS[1],
+                edgecolor=self.palette["surface"],
+                linewidth=1,
+            )
             ax.set_xlim(0, 1)
             self._style_axes(fig, ax)
             fig.subplots_adjust(left=0.12, right=0.96, top=0.95, bottom=0.14)
@@ -202,8 +232,7 @@ class InspectionPages:
         card, form = self.card(left, "视频设置")
         card.pack(fill="x")
         self.model_field(form, self.video_model)
-        self.field(form, "视频文件", self.video_source, filetypes=VIDEO_TYPES,
-                   on_pick=self._preview_video)
+        self.field(form, "视频文件", self.video_source, filetypes=VIDEO_TYPES, on_pick=self._preview_video)
         self.conf_slider(form, self.video_conf)
         self.two_columns(
             form,
@@ -213,14 +242,26 @@ class InspectionPages:
         buttons = self.frame(form)
         buttons.pack(fill="x", pady=(4, 0))
         buttons.columnconfigure((0, 1), weight=1, uniform="b")
-        self.video_start = ttk.Button(buttons, text="检测视频", command=self.tasks.start_video_prediction,
-                                      bootstyle="primary", padding=(10, 9))
+        self.video_start = ttk.Button(
+            buttons, text="检测视频", command=self.tasks.start_video_prediction, bootstyle="primary", padding=(10, 9)
+        )
         self.video_start.grid(row=0, column=0, sticky="ew", padx=(0, 4))
-        self.video_cam = ttk.Button(buttons, text="打开摄像头", command=self.tasks.start_camera_prediction,
-                                    bootstyle="secondary", padding=(10, 9))
+        self.video_cam = ttk.Button(
+            buttons,
+            text="打开摄像头",
+            command=self.tasks.start_camera_prediction,
+            bootstyle="secondary",
+            padding=(10, 9),
+        )
         self.video_cam.grid(row=0, column=1, sticky="ew", padx=(4, 0))
-        self.video_stop = ttk.Button(form, text="停止", command=self.tasks.stop_video_prediction,
-                                     bootstyle="danger-outline", padding=(10, 7), state="disabled")
+        self.video_stop = ttk.Button(
+            form,
+            text="停止",
+            command=self.tasks.stop_video_prediction,
+            bootstyle="danger-outline",
+            padding=(10, 7),
+            state="disabled",
+        )
         self.video_stop.pack(fill="x", pady=(8, 0))
 
         card, stats = self.card(left, "实时统计")
@@ -247,8 +288,7 @@ class InspectionPages:
                 ok, frame = cap.read()
                 if not ok:
                     raise ValueError(f"无法读取视频首帧: {path}")
-                self.show_image_on_canvas(Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)),
-                                          self.video_canvas)
+                self.show_image_on_canvas(Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)), self.video_canvas)
                 self.video_status.configure(text="视频已加载，点击「检测视频」开始")
         except (cv2.error, ValueError) as error:
             self.log(str(error), "WARNING")

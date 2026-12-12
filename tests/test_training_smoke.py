@@ -48,8 +48,13 @@ def test_cpu_training_validation_and_prediction_smoke(tmp_path: Path) -> None:
     config = _write_synthetic_dataset(tmp_path)
     output_root = tmp_path / "runs"
     options = dict(
-        imgsz=64, batch=2, workers=0, device="cpu",
-        project=str(output_root), plots=False, verbose=False,
+        imgsz=64,
+        batch=2,
+        workers=0,
+        device="cpu",
+        project=str(output_root),
+        plots=False,
+        verbose=False,
     )
     directory = train(model="yolov8n.yaml", data=config, epochs=1, name="train-smoke", **options)
     assert directory == output_root / "train-smoke"
@@ -61,8 +66,12 @@ def test_cpu_training_validation_and_prediction_smoke(tmp_path: Path) -> None:
     assert 0 <= summary["map50"] <= 1
 
     predictions = predict(
-        model=best_weight, source=str(tmp_path / "dataset/images/val"),
-        project=str(output_root), name="predict-smoke", device="cpu", imgsz=64,
+        model=best_weight,
+        source=str(tmp_path / "dataset/images/val"),
+        project=str(output_root),
+        name="predict-smoke",
+        device="cpu",
+        imgsz=64,
     )
     assert predictions == output_root / "predict-smoke"
     assert sorted(p.name for p in predictions.glob("*.png")) == ["sample-0.png", "sample-1.png"]

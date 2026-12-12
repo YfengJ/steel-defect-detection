@@ -92,10 +92,7 @@ def validate_dataset_config(value: PathLike, *, split: str | None = None) -> str
     """Check both training folders by default, or only the requested evaluation data."""
     config_path = _path(value)
     if not config_path.is_file():
-        return (
-            f"找不到数据集配置：{config_path}。"
-            "请先准备 dataset.yaml，并参考 docs/dataset.md。"
-        )
+        return f"找不到数据集配置：{config_path}。请先准备 dataset.yaml，并参考 docs/dataset.md。"
 
     try:
         config = load_dataset_config(config_path)
@@ -119,10 +116,7 @@ def validate_dataset_config(value: PathLike, *, split: str | None = None) -> str
 
         label_path = _label_path(image_path)
         if label_path is None:
-            return (
-                f"无法推断 {key} 标签目录：{image_path}。"
-                "请使用 images/<split> 与 labels/<split> 的目录结构。"
-            )
+            return f"无法推断 {key} 标签目录：{image_path}。请使用 images/<split> 与 labels/<split> 的目录结构。"
         if not label_path.is_dir():
             return f"找不到 {key} 标签目录：{label_path}。请先准备 YOLO 标签。"
 

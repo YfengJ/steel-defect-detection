@@ -103,12 +103,26 @@ class TaskController:
         self.training_active = True
         run_name = _run_name("train")
         run_dir = RUNS_DIR / run_name
-        cmd = [PYTHON, str(ROOT / "train.py"),
-               "--model", absolute_path(self.view.train_model.get()),
-               "--data", absolute_path(self.view.train_data.get()),
-               "--epochs", str(epochs), "--batch", str(batch),
-               "--imgsz", str(imgsz), "--workers", str(workers),
-               "--project", str(RUNS_DIR), "--name", run_name]
+        cmd = [
+            PYTHON,
+            str(ROOT / "train.py"),
+            "--model",
+            absolute_path(self.view.train_model.get()),
+            "--data",
+            absolute_path(self.view.train_data.get()),
+            "--epochs",
+            str(epochs),
+            "--batch",
+            str(batch),
+            "--imgsz",
+            str(imgsz),
+            "--workers",
+            str(workers),
+            "--project",
+            str(RUNS_DIR),
+            "--name",
+            run_name,
+        ]
         cmd += _device_args(self.view.train_device.get())
         self.view.on_training_started(run_dir, epochs)
         self.view.update_status("训练进行中…", "primary")
@@ -146,10 +160,16 @@ class TaskController:
         self.validation_active = True
         self.view.on_validation_started()
         self.view.update_status("验证进行中…", "primary")
-        cmd = [PYTHON, str(ROOT / "val.py"),
-               "--model", absolute_path(self.view.val_model.get()),
-               "--data", absolute_path(self.view.val_data.get()),
-               "--split", self.view.val_split.get()]
+        cmd = [
+            PYTHON,
+            str(ROOT / "val.py"),
+            "--model",
+            absolute_path(self.view.val_model.get()),
+            "--data",
+            absolute_path(self.view.val_data.get()),
+            "--split",
+            self.view.val_split.get(),
+        ]
         cmd += _device_args(self.view.val_device.get())
 
         def on_line(msg):
@@ -168,16 +188,21 @@ class TaskController:
 
         self.processes.run(cmd, log_callback=on_line, finish_callback=on_val_finish, task="val")
 
-
     def start_prediction(self):
         view = self.view
-        self._predict("predict", view.predict_model.get(), view.predict_source.get(),
-                      view.predict_conf.get(), view.predict_device.get())
+        self._predict(
+            "predict",
+            view.predict_model.get(),
+            view.predict_source.get(),
+            view.predict_conf.get(),
+            view.predict_device.get(),
+        )
 
     def start_batch_prediction(self):
         view = self.view
-        self._predict("batch", view.batch_model.get(), view.batch_data.get(),
-                      view.batch_conf.get(), view.batch_device.get())
+        self._predict(
+            "batch", view.batch_model.get(), view.batch_data.get(), view.batch_conf.get(), view.batch_device.get()
+        )
 
     def _predict(self, task, model, source, confidence, device):
         if task in self._busy:
@@ -186,8 +211,11 @@ class TaskController:
         conf = parse_confidence(confidence)
         error = validate_model_path(model)
         if not error:
-            error = (validate_directory_source(source, "待检测图片目录") if batch
-                     else validate_file_source(source, "待检测图片"))
+            error = (
+                validate_directory_source(source, "待检测图片目录")
+                if batch
+                else validate_file_source(source, "待检测图片")
+            )
         if error or conf is None:
             self.view.show_validation_error(error or "置信度阈值需在 0 到 1 之间。")
             return
@@ -195,9 +223,21 @@ class TaskController:
         # Capture all inputs now: the user can edit the form while inference runs.
         source = Path(absolute_path(source))
         run_dir = RUNS_DIR / _run_name("batch" if batch else "single")
-        cmd = [PYTHON, str(ROOT / "predict.py"), "--model", absolute_path(model),
-               "--source", str(source), "--conf", f"{conf:g}",
-               "--name", run_dir.name, "--project", str(RUNS_DIR), *_device_args(device)]
+        cmd = [
+            PYTHON,
+            str(ROOT / "predict.py"),
+            "--model",
+            absolute_path(model),
+            "--source",
+            str(source),
+            "--conf",
+            f"{conf:g}",
+            "--name",
+            run_dir.name,
+            "--project",
+            str(RUNS_DIR),
+            *_device_args(device),
+        ]
         title = "批量检测" if batch else "单图检测"
         self._busy.add(task)
         self.view.update_status(f"{title}进行中…", "primary")
@@ -273,8 +313,11 @@ class TaskController:
                         if self.video_frame_pending:
                             continue
                         image = Image.fromarray(cv2.cvtColor(result.plot(), cv2.COLOR_BGR2RGB))
-                        stats = {"fps": frames / max(time.perf_counter() - started, 1e-6),
-                                 "frames": frames, "boxes": len(result.boxes)}
+                        stats = {
+                            "fps": frames / max(time.perf_counter() - started, 1e-6),
+                            "frames": frames,
+                            "boxes": len(result.boxes),
+                        }
                         self.video_frame_pending = True
                         self._post(self.show_video_frame, image, stats)
                     if not frames and self.video_loop_running:

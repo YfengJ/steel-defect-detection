@@ -122,8 +122,9 @@ def list_images(directory: Path) -> list[Path]:
     return sorted(p for p in directory.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_SUFFIXES)
 
 
-def summarize_batch(label_dir: Path, source_dir: Path | None = None,
-                    class_map: dict[int, str] = CLASS_MAP) -> BatchSummary:
+def summarize_batch(
+    label_dir: Path, source_dir: Path | None = None, class_map: dict[int, str] = CLASS_MAP
+) -> BatchSummary:
     """Combine the source image list with the label files of one batch run.
 
     Images without detections have no label file, so the source folder is the
@@ -165,7 +166,7 @@ def parse_metrics_line(line: str) -> dict | None:
     if not line.startswith(METRICS_PREFIX):
         return None
     try:
-        payload = json.loads(line[len(METRICS_PREFIX):])
+        payload = json.loads(line[len(METRICS_PREFIX) :])
     except json.JSONDecodeError:
         return None
     return payload if isinstance(payload, dict) else None
@@ -204,6 +205,7 @@ def read_training_progress(results_csv: Path) -> list[dict[str, float]]:
 def format_conf(conf: float | None) -> str:
     return "—" if conf is None else f"{conf:.1%}"
 
+
 def metrics_summary(box, names):
     """Machine-readable summary consumed by the GUI (one JSON line)."""
     if isinstance(names, (tuple, list)):
@@ -212,19 +214,21 @@ def metrics_summary(box, names):
     for i, cls_id in enumerate(box.ap_class_index):
         cls_id = int(cls_id)
         p, r, ap50, ap = box.class_result(i)
-        classes.append({
-            'id': cls_id,
-            'name': names.get(cls_id, str(cls_id)) if isinstance(names, dict) else str(cls_id),
-            'precision': float(p),
-            'recall': float(r),
-            'map50': float(ap50),
-            'map': float(ap),
-        })
+        classes.append(
+            {
+                "id": cls_id,
+                "name": names.get(cls_id, str(cls_id)) if isinstance(names, dict) else str(cls_id),
+                "precision": float(p),
+                "recall": float(r),
+                "map50": float(ap50),
+                "map": float(ap),
+            }
+        )
     return {
-        'precision': float(box.mp),
-        'recall': float(box.mr),
-        'map50': float(box.map50),
-        'map75': float(box.map75),
-        'map': float(box.map),
-        'classes': classes,
+        "precision": float(box.mp),
+        "recall": float(box.mr),
+        "map50": float(box.map50),
+        "map75": float(box.map75),
+        "map": float(box.map),
+        "classes": classes,
     }

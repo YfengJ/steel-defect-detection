@@ -12,12 +12,14 @@ DEVICE_AUTO = "自动"
 # tqdm 进度条刷新行，例如 " 45%|████▌     | 9/20 [00:03<00:04]"
 _PROGRESS_RE = re.compile(r"\d{1,3}%\|")
 
+
 def detect_devices():
     """Return (device choices, human readable accelerator label)."""
     choices = [DEVICE_AUTO, "cpu"]
     label = "CPU"
     try:
         import torch
+
         if torch.cuda.is_available():
             choices.append("0")
             label = f"CUDA · {torch.cuda.get_device_name(0)}"
@@ -106,8 +108,9 @@ def stop_process_tree(process, platform: str | None = None) -> None:
     if is_windows(platform):
         # terminate() alone leaves DataLoader workers running on Windows.
         try:
-            result = subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                                    capture_output=True, **subprocess_options(platform))
+            result = subprocess.run(
+                ["taskkill", "/PID", str(process.pid), "/T", "/F"], capture_output=True, **subprocess_options(platform)
+            )
             if result.returncode == 0:
                 return
         except OSError:
@@ -118,9 +121,13 @@ def stop_process_tree(process, platform: str | None = None) -> None:
         pass  # Exited between poll() and terminate().
 
 
-def window_geometry(screen_w: int, screen_h: int, scale: float = 1.0,
-                    size: tuple[int, int] = (1400, 900),
-                    minimum: tuple[int, int] = (1180, 760)) -> tuple[int, int, int, int]:
+def window_geometry(
+    screen_w: int,
+    screen_h: int,
+    scale: float = 1.0,
+    size: tuple[int, int] = (1400, 900),
+    minimum: tuple[int, int] = (1180, 760),
+) -> tuple[int, int, int, int]:
     """Window and minimum size in pixels, scaled for DPI and kept inside the screen.
 
     The height margin leaves room for the Windows taskbar and the macOS menu bar.

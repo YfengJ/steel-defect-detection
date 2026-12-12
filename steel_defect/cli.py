@@ -129,8 +129,13 @@ def val_main(argv=None):
     args = parse_val_args(argv)
     summary = _run(validate, "验证出错", verbose=True, **vars(args))
     print("验证结果摘要")
-    for label, key in (("Precision", "precision"), ("Recall", "recall"),
-                       ("mAP50-95", "map"), ("mAP50", "map50"), ("mAP75", "map75")):
+    for label, key in (
+        ("Precision", "precision"),
+        ("Recall", "recall"),
+        ("mAP50-95", "map"),
+        ("mAP50", "map50"),
+        ("mAP75", "map75"),
+    ):
         print(f"{label:<9}: {summary[key]:.4f}")
     if summary["classes"]:
         print("各类别 mAP50-95:")
@@ -142,13 +147,28 @@ def val_main(argv=None):
 def predict_main(argv=None):
     args = parse_predict_args(argv)
     started = time.perf_counter()
-    directory = _run(predict, "预测发生错误", model=args.model, source=args.source, project=args.project,
-                     name=args.name, device=args.device, conf=args.conf)
+    directory = _run(
+        predict,
+        "预测发生错误",
+        model=args.model,
+        source=args.source,
+        project=args.project,
+        name=args.name,
+        device=args.device,
+        conf=args.conf,
+    )
     print(f"预测完成，耗时 {time.perf_counter() - started:.2f}s")
     print(f"结果已保存至: {directory}")
 
 
 def video_main(argv=None):
     args = parse_video_args(argv)
-    _run(VideoPredictor.run, "视频处理错误", model_path=args.model, source=args.source,
-         output_path=args.output, conf=args.conf, device=args.device)
+    _run(
+        VideoPredictor.run,
+        "视频处理错误",
+        model_path=args.model,
+        source=args.source,
+        output_path=args.output,
+        conf=args.conf,
+        device=args.device,
+    )

@@ -41,8 +41,15 @@ class ProcessRunner:
                         return
                 env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
                 with subprocess.Popen(
-                    cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=str(ROOT),
-                    env=env, encoding="utf-8", errors="replace", bufsize=1, **subprocess_options(),
+                    cmd,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    cwd=str(ROOT),
+                    env=env,
+                    encoding="utf-8",
+                    errors="replace",
+                    bufsize=1,
+                    **subprocess_options(),
                 ) as process:
                     with self._lock:
                         self._processes[task] = process

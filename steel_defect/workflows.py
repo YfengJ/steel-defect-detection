@@ -56,8 +56,16 @@ def predict(*, model, source, project, name, conf=0.25, device=None, **options) 
     detector = load_model(model)
     # The desktop report relies on the image and confidence-bearing labels.
     results = detector.predict(
-        source=source, project=project, name=name, conf=conf, stream=True,
-        save=True, save_txt=True, save_conf=True, exist_ok=True, verbose=False,
+        source=source,
+        project=project,
+        name=name,
+        conf=conf,
+        stream=True,
+        save=True,
+        save_txt=True,
+        save_conf=True,
+        exist_ok=True,
+        verbose=False,
         **options,
     )
     for _ in results:

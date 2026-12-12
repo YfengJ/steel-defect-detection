@@ -57,7 +57,8 @@ class YOLOv8_GUI(InspectionPages, TrainingPages, Widgets):
         """按屏幕和 DPI 缩放决定窗口尺寸，避免 1366x768 等小屏幕上窗口超出屏幕。"""
         scale = self.master.winfo_fpixels("1i") / 96 if is_windows() else 1.0
         width, height, min_w, min_h = window_geometry(
-            self.master.winfo_screenwidth(), self.master.winfo_screenheight(), scale)
+            self.master.winfo_screenwidth(), self.master.winfo_screenheight(), scale
+        )
         x = max((self.master.winfo_screenwidth() - width) // 2, 0)
         y = max((self.master.winfo_screenheight() - height) // 3, 0)
         self.master.geometry(f"{width}x{height}+{x}+{y}")
@@ -97,8 +98,7 @@ class YOLOv8_GUI(InspectionPages, TrainingPages, Widgets):
         self.video_device = ttk.StringVar(value=DEVICE_AUTO)
 
         # 选择任一模型后，自动填充其余为空的模型输入，减少重复操作
-        self._model_vars = (self.predict_model, self.batch_model, self.video_model,
-                            self.val_model)
+        self._model_vars = (self.predict_model, self.batch_model, self.video_model, self.val_model)
 
         self._poll_job = None
         self._canvas_sources = {}
@@ -135,8 +135,11 @@ class YOLOv8_GUI(InspectionPages, TrainingPages, Widgets):
 
         self.pages = {}
         builders = {
-            "predict": self.setup_predict_tab, "batch": self.setup_batch_tab,
-            "video": self.setup_video_tab, "train": self.setup_train_tab, "val": self.setup_val_tab,
+            "predict": self.setup_predict_tab,
+            "batch": self.setup_batch_tab,
+            "video": self.setup_video_tab,
+            "train": self.setup_train_tab,
+            "val": self.setup_val_tab,
         }
         for key, title, subtitle in PAGES:
             page = self.frame(self.page_host, bg="page")
@@ -200,8 +203,9 @@ class YOLOv8_GUI(InspectionPages, TrainingPages, Widgets):
         dot.create_oval(1, 1, 9, 9, fill="#2fb67c" if accelerated else "#e9a23b", outline="")
         dot.pack(side="left", padx=(0, 8))
         self.label(device_row, self.device_label, font="small", bg="sidebar").pack(side="left", fill="x")
-        self.theme_button = ttk.Button(footer, text="浅色模式", command=self.toggle_theme,
-                                       bootstyle="secondary", padding=(10, 6))
+        self.theme_button = ttk.Button(
+            footer, text="浅色模式", command=self.toggle_theme, bootstyle="secondary", padding=(10, 6)
+        )
         self.theme_button.pack(fill="x")
 
     def _hover_nav(self, key, inside):
@@ -221,8 +225,10 @@ class YOLOv8_GUI(InspectionPages, TrainingPages, Widgets):
                 widget.configure(bg=bg)
             bar.configure(bg=p["ttk"]["primary"] if selected else bg)
             icon.configure(fg=p["ttk"]["primary"] if selected else p["muted"])
-            text.configure(fg=p["text"] if selected else p["muted"],
-                           font=self.fonts["body_bold"] if selected else self.fonts["nav"])
+            text.configure(
+                fg=p["text"] if selected else p["muted"],
+                font=self.fonts["body_bold"] if selected else self.fonts["nav"],
+            )
 
     def show_page(self, key):
         self.current_page = key
@@ -239,11 +245,13 @@ class YOLOv8_GUI(InspectionPages, TrainingPages, Widgets):
         self.status_dot.pack(side="left", padx=(0, 8))
         self.status_label = self.label(inner, "就绪", font="small", bg="sidebar")
         self.status_label.pack(side="left")
-        self.log_toggle = ttk.Button(inner, text="显示日志", command=self.toggle_log,
-                                     bootstyle="primary-link", padding=(6, 0))
+        self.log_toggle = ttk.Button(
+            inner, text="显示日志", command=self.toggle_log, bootstyle="primary-link", padding=(6, 0)
+        )
         self.log_toggle.pack(side="right")
-        self.label(inner, "Ultralytics YOLOv8 · NEU-DET", font="small", color="subtle",
-                   bg="sidebar").pack(side="right", padx=12)
+        self.label(inner, "Ultralytics YOLOv8 · NEU-DET", font="small", color="subtle", bg="sidebar").pack(
+            side="right", padx=12
+        )
         self.update_status("就绪 · 先选择模型权重和输入", "secondary")
 
     def update_status(self, text, style="secondary"):
@@ -285,12 +293,14 @@ class YOLOv8_GUI(InspectionPages, TrainingPages, Widgets):
         header = self.frame(self.log_frame, bg="canvas")
         header.pack(fill="x", padx=24, pady=(8, 0))
         self.label(header, "运行日志", font="small_bold", color="muted", bg="canvas").pack(side="left")
-        ttk.Button(header, text="清空", command=self.clear_log, bootstyle="primary-link",
-                   padding=(6, 0)).pack(side="right")
+        ttk.Button(header, text="清空", command=self.clear_log, bootstyle="primary-link", padding=(6, 0)).pack(
+            side="right"
+        )
         body = self.frame(self.log_frame, bg="canvas")
         body.pack(fill="both", expand=True, padx=24, pady=(4, 10))
-        self.log_text = tk.Text(body, height=9, font=self.fonts["mono"], state="disabled",
-                                relief="flat", bd=0, wrap="none", padx=4, pady=4)
+        self.log_text = tk.Text(
+            body, height=9, font=self.fonts["mono"], state="disabled", relief="flat", bd=0, wrap="none", padx=4, pady=4
+        )
         self.paint(self.log_text, bg="canvas", fg="muted", insertbackground="text")
         scroll = ttk.Scrollbar(body, orient="vertical", command=self.log_text.yview)
         self.log_text.configure(yscrollcommand=scroll.set)
@@ -357,7 +367,8 @@ class YOLOv8_GUI(InspectionPages, TrainingPages, Widgets):
 
     def on_close(self):
         if self.tasks.processes.active and not messagebox.askyesno(
-                "任务仍在运行", "关闭窗口会终止正在运行的训练/验证/检测任务，确定退出吗？", parent=self.master):
+            "任务仍在运行", "关闭窗口会终止正在运行的训练/验证/检测任务，确定退出吗？", parent=self.master
+        ):
             return
         self.tasks.shutdown()
         self.master.destroy()

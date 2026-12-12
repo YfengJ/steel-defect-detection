@@ -27,8 +27,11 @@ def gui(monkeypatch, tmp_path):
     monkeypatch.setattr(tasks, "Thread", ImmediateThread)
     monkeypatch.setattr(tasks, "RUNS_DIR", tmp_path / "runs")
     for validator in (
-        "validate_model_path", "validate_dataset_config", "validate_file_source",
-        "validate_directory_source", "validate_video_source",
+        "validate_model_path",
+        "validate_dataset_config",
+        "validate_file_source",
+        "validate_directory_source",
+        "validate_video_source",
     ):
         monkeypatch.setattr(tasks, validator, Mock(return_value=None))
     return tasks.TaskController(Mock())
@@ -36,14 +39,27 @@ def gui(monkeypatch, tmp_path):
 
 def _set_inputs(gui, value="placeholder"):
     for name in (
-        "train_model", "train_data", "val_model", "val_data",
-        "predict_model", "predict_source", "batch_model", "batch_data",
+        "train_model",
+        "train_data",
+        "val_model",
+        "val_data",
+        "predict_model",
+        "predict_source",
+        "batch_model",
+        "batch_data",
     ):
         setattr(gui.view, name, SimpleNamespace(get=lambda: value))
     for name, default in (
-        ("train_imgsz", "640"), ("train_epochs", "3"), ("train_batch", "4"), ("train_workers", "0"),
-        ("predict_conf", 0.25), ("batch_conf", 0.25), ("val_split", "val"),
-        ("train_device", "自动"), ("val_device", "cpu"), ("predict_device", "自动"),
+        ("train_imgsz", "640"),
+        ("train_epochs", "3"),
+        ("train_batch", "4"),
+        ("train_workers", "0"),
+        ("predict_conf", 0.25),
+        ("batch_conf", 0.25),
+        ("val_split", "val"),
+        ("train_device", "自动"),
+        ("val_device", "cpu"),
+        ("predict_device", "自动"),
         ("batch_device", "自动"),
     ):
         setattr(gui.view, name, SimpleNamespace(get=lambda default=default: default))
@@ -156,10 +172,15 @@ def test_subprocess_non_utf8_logs_do_not_skip_completion(gui):
     finish_callback.assert_called_once_with(0)
 
 
-@pytest.mark.parametrize("task, script", [
-    ("training", "train.py"), ("validation", "val.py"),
-    ("prediction", "predict.py"), ("batch_prediction", "predict.py"),
-])
+@pytest.mark.parametrize(
+    "task, script",
+    [
+        ("training", "train.py"),
+        ("validation", "val.py"),
+        ("prediction", "predict.py"),
+        ("batch_prediction", "predict.py"),
+    ],
+)
 def test_tasks_use_repository_scripts_independent_of_cwd(gui, task, script):
     _set_inputs(gui)
     gui.processes.run = Mock()
@@ -226,9 +247,14 @@ def test_video_drops_frames_while_ui_is_busy(gui, monkeypatch):
     model = Mock(return_value=[result])
     monkeypatch.setattr(video, "open_video_capture", Mock(return_value=capture))
     monkeypatch.setattr(tasks, "cv2", SimpleNamespace(cvtColor=Mock(return_value="rgb"), COLOR_BGR2RGB=4))
-    monkeypatch.setattr(tasks, "Image", SimpleNamespace(
-        fromarray=Mock(return_value="pil"), Resampling=SimpleNamespace(BILINEAR="bilinear"),
-    ))
+    monkeypatch.setattr(
+        tasks,
+        "Image",
+        SimpleNamespace(
+            fromarray=Mock(return_value="pil"),
+            Resampling=SimpleNamespace(BILINEAR="bilinear"),
+        ),
+    )
     monkeypatch.setattr(tasks, "load_model", Mock(return_value=model))
     gui.view.video_model = SimpleNamespace(get=lambda: "local.pt")
     gui.view.video_conf = SimpleNamespace(get=lambda: 0.4)
@@ -252,7 +278,11 @@ def test_subprocess_runs_in_repository_root_with_unbuffered_output(gui, tmp_path
     lines = []
     gui.processes.run(
         task="test",
-        cmd=[sys.executable, "-c", "import os, sys; print(os.getcwd()); print(sys.flags.dont_write_bytecode, os.environ['PYTHONUNBUFFERED'])"],
+        cmd=[
+            sys.executable,
+            "-c",
+            "import os, sys; print(os.getcwd()); print(sys.flags.dont_write_bytecode, os.environ['PYTHONUNBUFFERED'])",
+        ],
         log_callback=lines.append,
     )
     gui.drain_callbacks()
@@ -288,7 +318,9 @@ def test_training_uses_unique_run_directory(gui):
     assert run_dir.name == name and epochs == 3
 
 
-@pytest.mark.parametrize("field, value", [("train_epochs", "0"), ("train_batch", "x"), ("train_imgsz", "0"), ("train_workers", "-1")])
+@pytest.mark.parametrize(
+    "field, value", [("train_epochs", "0"), ("train_batch", "x"), ("train_imgsz", "0"), ("train_workers", "-1")]
+)
 def test_training_rejects_invalid_numbers(gui, field, value):
     _set_inputs(gui)
     setattr(gui.view, field, SimpleNamespace(get=lambda: value))

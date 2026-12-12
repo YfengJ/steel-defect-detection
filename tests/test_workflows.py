@@ -31,8 +31,13 @@ def test_prediction_consumes_entire_stream_and_keeps_gui_labels(monkeypatch, tmp
 
 def test_validation_reports_only_evaluated_classes(monkeypatch, capsys):
     box = SimpleNamespace(
-        ap_class_index=[1], class_result=lambda index: (0.8, 0.7, 0.75, 0.5),
-        mp=0.8, mr=0.7, map50=0.75, map75=0.4, map=0.5,
+        ap_class_index=[1],
+        class_result=lambda index: (0.8, 0.7, 0.75, 0.5),
+        mp=0.8,
+        mr=0.7,
+        map50=0.75,
+        map75=0.4,
+        map=0.5,
     )
     model = Mock(names=["absent", "scratches"])
     model.val.return_value = SimpleNamespace(box=box)
