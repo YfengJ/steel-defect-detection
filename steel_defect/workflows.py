@@ -1,0 +1,65 @@
+"""Application workflows. Model imports are deferred until a job actually runs."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from .results import metrics_summary
+
+
+def device_options(device: str | None) -> dict:
+    """Omit auto selection and prevent silent CPU fallback for explicit MPS."""
+    if not device:
+        return {}
+    if device.lower() in ("mps", "mps:0"):
+        import torch
+
+        mps = getattr(torch.backends, "mps", None)
+        if not (mps and mps.is_available() and int(torch.__version__.split(".")[0]) >= 2):
+            raise ValueError("MPS 不可用，请检查 macOS 和 PyTorch 版本，或改用 --device cpu。")
+    return {"device": device}
+
+
+def load_model(path):
+    from ultralytics import YOLO
+
+    return YOLO(str(path))
+
+
+def train(*, model, data, device=None, **options) -> Path:
+    """Return the actual experiment directory, including any YOLO-added suffix."""
+    from .dataset import resolved_dataset_config_path
+
+    options.update(device_options(device))
+    with resolved_dataset_config_path(data) as config:
+        detector = load_model(model)
+        detector.train(data=str(config), **options)
+        return Path(detector.trainer.save_dir)
+
+
+def validate(*, model, data=None, split="val", device=None, **options) -> dict:
+    options.update(device_options(device))
+    detector = load_model(model)
+    if data:
+        from .dataset import resolved_dataset_config_path
+
+        with resolved_dataset_config_path(data) as config:
+            metrics = detector.val(data=str(config), split=split, **options)
+    else:
+        metrics = detector.val(split=split, **options)
+    return metrics_summary(metrics.box, detector.names)
+
+
+def predict(*, model, source, project, name, conf=0.25, device=None, **options) -> Path:
+    """Stream outputs to disk without retaining every decoded image or video frame."""
+    options.update(device_options(device))
+    detector = load_model(model)
+    # The desktop report relies on the image and confidence-bearing labels.
+    results = detector.predict(
+        source=source, project=project, name=name, conf=conf, stream=True,
+        save=True, save_txt=True, save_conf=True, exist_ok=True, verbose=False,
+        **options,
+    )
+    for _ in results:
+        pass
+    return Path(detector.predictor.save_dir).absolute()

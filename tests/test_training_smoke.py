@@ -1,4 +1,4 @@
-"""Minimal CPU integration coverage for YOLO training and validation."""
+"""Minimal CPU integration coverage for YOLO training, validation and prediction."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from path_validation import resolved_dataset_config_path
+from steel_defect.workflows import predict, train, validate
 
 
 def _write_synthetic_dataset(root: Path) -> Path:
@@ -44,44 +44,25 @@ def _write_synthetic_dataset(root: Path) -> Path:
     return config
 
 
-def test_cpu_training_and_validation_smoke(tmp_path: Path) -> None:
-    from ultralytics import YOLO
-
+def test_cpu_training_validation_and_prediction_smoke(tmp_path: Path) -> None:
     config = _write_synthetic_dataset(tmp_path)
     output_root = tmp_path / "runs"
+    options = dict(
+        imgsz=64, batch=2, workers=0, device="cpu",
+        project=str(output_root), plots=False, verbose=False,
+    )
+    directory = train(model="yolov8n.yaml", data=config, epochs=1, name="train-smoke", **options)
+    assert directory == output_root / "train-smoke"
+    best_weight = directory / "weights" / "best.pt"
+    assert best_weight.is_file()
 
-    with resolved_dataset_config_path(config) as resolved_config:
-        model = YOLO("yolov8n.yaml")
-        training = model.train(
-            data=str(resolved_config),
-            epochs=1,
-            imgsz=64,
-            batch=2,
-            workers=0,
-            device="cpu",
-            project=str(output_root),
-            name="train-smoke",
-            exist_ok=True,
-            plots=False,
-            verbose=False,
-        )
+    summary = validate(model=best_weight, data=config, name="val-smoke", **options)
+    assert 0 <= summary["map"] <= 1
+    assert 0 <= summary["map50"] <= 1
 
-        best_weight = Path(training.save_dir) / "weights" / "best.pt"
-        assert best_weight.is_file()
-
-        metrics = YOLO(str(best_weight)).val(
-            data=str(resolved_config),
-            split="val",
-            imgsz=64,
-            batch=2,
-            workers=0,
-            device="cpu",
-            project=str(output_root),
-            name="val-smoke",
-            plots=False,
-            verbose=False,
-        )
-
-    assert metrics.box.map >= 0
-    assert metrics.box.map50 >= 0
-    assert not (Path.cwd() / "runs" / "detect" / "train-smoke").exists()
+    predictions = predict(
+        model=best_weight, source=str(tmp_path / "dataset/images/val"),
+        project=str(output_root), name="predict-smoke", device="cpu", imgsz=64,
+    )
+    assert predictions == output_root / "predict-smoke"
+    assert sorted(p.name for p in predictions.glob("*.png")) == ["sample-0.png", "sample-1.png"]
