@@ -8,54 +8,36 @@ import sys
 
 import pytest
 
-tk = pytest.importorskip("tkinter")
-pytest.importorskip("ttkbootstrap")
-
-from ui import PAGES  # noqa: E402
-
-
-@pytest.fixture
-def app():
+def test_gui_lifecycle():
     if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
         pytest.skip("no display")
+
+    import tkinter as tk
+
     import ttkbootstrap as ttk
 
     import ui
 
+    # ttkbootstrap binds its style to one application root for the process.
     ui.enable_windows_dpi_awareness()
+    window = ttk.Window(themename="darkly")
     try:
-        window = ttk.Window(themename="darkly")
-    except tk.TclError as error:
-        pytest.skip(f"Tk unavailable: {error}")
-    gui = ui.YOLOv8_GUI(window)
-    window.update()
-    yield window, gui
-    try:
-        window.destroy()
-    except tk.TclError:
-        pass  # 测试里已经关闭
-
-
-def test_every_page_builds_in_both_themes(app):
-    window, gui = app
-    for _ in range(2):
-        for key, _title, _subtitle in PAGES:
-            gui.show_page(key)
+        gui = ui.YOLOv8_GUI(window)
+        for _ in range(2):
+            for key, _title, _subtitle in ui.PAGES:
+                gui.show_page(key)
+                window.update()
+            gui.toggle_theme()
             window.update()
-        gui.toggle_theme()
-        window.update()
-    assert set(gui.pages) == {"predict", "batch", "video", "train", "val"}
+        assert set(gui.pages) == {"predict", "batch", "video", "train", "val"}
+        assert window.winfo_width() <= window.winfo_screenwidth()
+        assert window.winfo_height() <= window.winfo_screenheight()
 
-
-def test_window_fits_on_screen(app):
-    window, _gui = app
-    window.update_idletasks()
-    assert window.winfo_width() <= window.winfo_screenwidth()
-    assert window.winfo_height() <= window.winfo_screenheight()
-
-
-def test_close_without_running_tasks_destroys_window(app):
-    window, gui = app
-    gui.on_close()
-    with pytest.raises(tk.TclError):
-        window.winfo_exists()
+        gui.on_close()
+        with pytest.raises(tk.TclError):
+            window.winfo_exists()
+    finally:
+        try:
+            window.destroy()
+        except tk.TclError:
+            pass  # on_close already destroyed the root
