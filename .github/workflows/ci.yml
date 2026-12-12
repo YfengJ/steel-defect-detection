@@ -50,7 +50,7 @@ jobs:
         run: >-
           python -m ruff check
           train.py predict.py val.py video_predict.py path_validation.py translate.py
-          ui.py gui_logic.py cli_support.py scripts tests
+          ui.py gui_logic.py cli_support.py steel_defect scripts tests
 
       - name: Check repository hygiene
         run: python scripts/check_repository_hygiene.py

@@ -180,3 +180,15 @@ def test_validate_dataset_config_accepts_complete_layout(tmp_path: Path) -> None
     )
 
     assert validate_dataset_config(config) is None
+
+
+def test_evaluation_checks_selected_split_without_training_images(tmp_path):
+    config = tmp_path / "dataset.yaml"
+    config.write_text("train: images/train\nval: images/val\ntest: images/test\n", encoding="utf-8")
+    for directory in ("images/val", "labels/val", "images/test"):
+        (tmp_path / directory).mkdir(parents=True)
+    assert validate_dataset_config(config, split="val") is None
+    assert "test" in validate_dataset_config(config, split="test")
+    (tmp_path / "labels/test").mkdir()
+    assert validate_dataset_config(config, split="test") is None
+    assert "train" in validate_dataset_config(config)

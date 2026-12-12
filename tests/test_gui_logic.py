@@ -1,3 +1,4 @@
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -166,7 +167,7 @@ def test_subprocess_options_hide_console_only_on_windows():
 
 def test_stop_process_tree_uses_taskkill_on_windows(monkeypatch):
     run = Mock(return_value=SimpleNamespace(returncode=0))
-    monkeypatch.setattr(gui_logic.subprocess, "run", run)
+    monkeypatch.setattr(subprocess, "run", run)
     process = Mock(pid=4321)
     process.poll.return_value = None
 
@@ -177,7 +178,7 @@ def test_stop_process_tree_uses_taskkill_on_windows(monkeypatch):
 
 
 def test_stop_process_tree_falls_back_to_terminate(monkeypatch):
-    monkeypatch.setattr(gui_logic.subprocess, "run", Mock(return_value=SimpleNamespace(returncode=128)))
+    monkeypatch.setattr(subprocess, "run", Mock(return_value=SimpleNamespace(returncode=128)))
     process = Mock(pid=1)
     process.poll.return_value = None
     stop_process_tree(process, "win32")
@@ -236,3 +237,21 @@ def test_open_video_capture_falls_back_when_directshow_fails(monkeypatch):
 ])
 def test_window_geometry_fits_screen_and_dpi(screen, scale, expected):
     assert window_geometry(*screen, scale=scale) == expected
+
+def test_invalid_numbers_do_not_leak_into_reports(tmp_path):
+    label = tmp_path / "plate.txt"
+    label.write_text(
+        "inf 0.5 0.5 0.1 0.1\n0 0.5 nan 0.1 0.1\n0 0.5 0.5 0.1 0.1 nan\n"
+        "0.5 0.5 0.5 0.1 0.1\n0 0.5 0.5 0.1 0.1 0.7\n",
+        encoding="utf-8",
+    )
+    assert [d.conf for d in parse_label_file(label)] == [0.7]
+
+
+def test_result_lookup_treats_brackets_as_literal_characters(tmp_path):
+    (tmp_path / "plate1.jpg").touch()
+    (tmp_path / "plate[1].txt").touch()
+    source = Path("plate[1].bmp")
+    assert find_result_image(tmp_path, source) is None
+    (tmp_path / "plate[1].jpg").touch()
+    assert find_result_image(tmp_path, source) == tmp_path / "plate[1].jpg"
