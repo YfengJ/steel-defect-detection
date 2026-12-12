@@ -255,3 +255,12 @@ def test_result_lookup_treats_brackets_as_literal_characters(tmp_path):
     assert find_result_image(tmp_path, source) is None
     (tmp_path / "plate[1].jpg").touch()
     assert find_result_image(tmp_path, source) == tmp_path / "plate[1].jpg"
+
+
+def test_stop_race_with_process_exit(monkeypatch):
+    monkeypatch.setattr(subprocess, "run", Mock(side_effect=FileNotFoundError))
+    process = Mock(pid=4321)
+    process.poll.return_value = None
+    process.terminate.side_effect = ProcessLookupError
+    stop_process_tree(process, "win32")
+    process.terminate.assert_called_once()

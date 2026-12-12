@@ -8,7 +8,8 @@ import sys
 
 import pytest
 
-def test_gui_lifecycle():
+
+def test_gui_lifecycle(tmp_path):
     if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
         pytest.skip("no display")
 
@@ -20,10 +21,11 @@ def test_gui_lifecycle():
 
     # ttkbootstrap binds its style to one application root for the process.
     ui.enable_windows_dpi_awareness()
-    window = ttk.Window(themename="darkly")
+    window = ttk.Window()
     try:
         gui = ui.YOLOv8_GUI(window)
-        for _ in range(2):
+        for theme in ("dark", "light"):
+            assert gui.theme_mode == theme
             for key, _title, _subtitle in ui.PAGES:
                 gui.show_page(key)
                 window.update()
@@ -32,6 +34,13 @@ def test_gui_lifecycle():
         assert set(gui.pages) == {"predict", "batch", "video", "train", "val"}
         assert window.winfo_width() <= window.winfo_screenwidth()
         assert window.winfo_height() <= window.winfo_screenheight()
+
+        gui.tasks.training_active = True
+        gui.on_training_started(tmp_path, 2)
+        assert gui._poll_job is not None
+        gui.tasks.training_active = False
+        gui.on_training_finished(1, tmp_path)
+        assert gui._poll_job is None
 
         gui.on_close()
         with pytest.raises(tk.TclError):

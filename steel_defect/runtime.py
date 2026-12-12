@@ -104,12 +104,18 @@ def stop_process_tree(process, platform: str | None = None) -> None:
     if process.poll() is not None:
         return
     if is_windows(platform):
-        # terminate() 在 Windows 上只结束父进程，DataLoader worker 会残留并占用显存
-        result = subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                                capture_output=True, **subprocess_options(platform))
-        if result.returncode == 0:
-            return
-    process.terminate()
+        # terminate() alone leaves DataLoader workers running on Windows.
+        try:
+            result = subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                                    capture_output=True, **subprocess_options(platform))
+            if result.returncode == 0:
+                return
+        except OSError:
+            pass  # Fall back when taskkill is unavailable.
+    try:
+        process.terminate()
+    except ProcessLookupError:
+        pass  # Exited between poll() and terminate().
 
 
 def window_geometry(screen_w: int, screen_h: int, scale: float = 1.0,
