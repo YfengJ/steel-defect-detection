@@ -26,7 +26,7 @@ VOC 标注转换、训练、验证、图片/文件夹/视频检测，以及在�
 - **视频与摄像头**：实时推理并自动丢弃积压帧，显示 FPS 和当前帧缺陷数。
 - **模型训练**：每次训练写入独立目录，并根据 `results.csv` 实时绘制 mAP 和损失曲线；可在应用内停止训练。
 - **模型验证**：显示整体 Precision / Recall / mAP，以及从 `val.py` 解析出的各类别结果。
-- **命令行脚本**：每一步都有对应脚本，并在 CI 中测试（Ruff、单元测试、CLI smoke 测试、合成数据 CPU 训练/验证），覆盖 Linux 和 Windows。
+- **命令行脚本**：每一步都有对应脚本，并在 CI 中测试（Ruff、单元测试、CLI 冒烟测试、GUI 启动、合成数据 CPU 训练、验证和预测），覆盖 Linux 和 Windows。
 
 ## 快速开始
 
@@ -112,7 +112,7 @@ python train.py --model yolov8n.pt --data dataset.yaml --epochs 50 --batch 16 --
 | `--project` / `--name` | `runs/detect` / `train_result` | 不会复用已有目录，新的训练会写入 `train_result2`、`train_result3`… |
 | `--exist-ok` | 关闭 | 有意复用目录；这会覆盖旧权重，并把新指标追加到旧 `results.csv` |
 
-训练结束时会打印最终权重路径。
+训练结束时会打印实际运行目录，模型权重保存在该目录的 `weights/` 子目录下。
 
 ### 验证
 
@@ -121,7 +121,7 @@ python val.py --model runs/detect/train_result/weights/best.pt --data dataset.ya
 python val.py --model best.pt --data dataset.yaml --split test --device cpu
 ```
 
-`val.py` 会输出 Precision、Recall、mAP50、mAP50-95、mAP75 和各类别结果，并额外打印一行
+`val.py` 会输出 Precision、Recall、mAP50、mAP50-95、mAP75 和评估器返回的各类别结果，并额外打印一行
 `METRICS_JSON {...}`，供 GUI 等工具读取。
 
 ### 预测
@@ -136,9 +136,12 @@ python predict.py --model best.pt --source path/to/folder/ --name my_batch
 ### 视频
 
 ```bash
-python video_predict.py best.pt path/to/video.mp4 --output output.mp4 --conf 0.25
+python video_predict.py best.pt path/to/video.mp4 --output output.mp4 --conf 0.25 --device cpu
 python video_predict.py best.pt 0          # 摄像头 0
 ```
+
+请将视频输出到与输入文件不同的路径。上述四个命令均支持 `--device`，省略时由 YOLO 自动选择设备。
+在 Apple Silicon 上使用 GPU 时，请显式指定 `--device mps`。若 MPS 不可用，可改用 `--device cpu`。
 
 ## 数据集准备
 
@@ -175,15 +178,22 @@ python translate.py
 
 ```text
 steel-defect-detection/
-├── ui.py                  # 桌面 GUI（ttkbootstrap）
-├── gui_logic.py           # 不依赖界面的 GUI 逻辑：标签解析、批量统计、指标解析
+├── steel_defect/          # 项目应用代码
+│   ├── desktop/           # Tk 页面、任务控制与子进程管理
+│   ├── cli.py             # 命令行参数和控制台输出
+│   ├── workflows.py       # 训练、验证与流式预测
+│   ├── dataset.py         # 本地路径与数据集 YAML 解析
+│   ├── annotations.py     # Pascal VOC 标注转换
+│   ├── classes.py         # NEU-DET 类别编号及中英文名称
+│   ├── results.py         # 检测报告、验证指标与训练进度
+│   ├── runtime.py         # 设备与平台适配
+│   └── video.py           # 视频采集与标注视频导出
+├── ui.py                  # 桌面应用入口
 ├── train.py               # 训练 CLI
 ├── val.py                 # 验证 CLI
 ├── predict.py             # 图片 / 文件夹预测 CLI
 ├── video_predict.py       # 视频与摄像头推理 CLI
 ├── translate.py           # VOC XML → YOLO TXT 转换
-├── path_validation.py     # 本地路径与数据集 YAML 检查
-├── cli_support.py         # CLI 公共工具（UTF-8 控制台输出）
 ├── dataset.yaml           # 默认数据集配置
 ├── start_gui.bat          # Windows GUI 启动脚本（不弹控制台窗口）
 ├── scripts/windows/       # Windows 一键安装脚本
@@ -193,7 +203,8 @@ steel-defect-detection/
 └── ultralytics/           # 内置 Ultralytics 8.0.182
 ```
 
-`datasets/`、`runs/`、`weights/` 和 `*.pt` 文件均被 git 忽略。
+下载源码后，仍可从仓库根目录运行原有脚本。`gui_logic.py`、`path_validation.py` 和
+`cli_support.py` 保留原来的导入方式。`datasets/`、`runs/`、`weights/` 和 `*.pt` 文件均由 Git 忽略。
 
 ## 兼容性说明
 

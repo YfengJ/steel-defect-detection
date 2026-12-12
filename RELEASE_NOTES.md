@@ -1,5 +1,20 @@
 # Release Notes
 
+## Unreleased
+
+- Organize the application under `steel_defect/` while keeping the existing
+  scripts, Windows launcher and vendored YOLO implementation.
+- Separate Tk views from task control. Handle cancellation during process
+  startup and cancel the training progress timer when a run finishes.
+- Stream prediction results to disk. Use the same evaluated classes in the
+  validation report and the GUI's `METRICS_JSON` payload.
+- Add `--device` to video export, reject input/output collisions and report
+  unreadable first frames. Report unavailable MPS explicitly.
+- Check the selected evaluation split and reject invalid VOC boxes before
+  writing labels.
+- Exercise a single Tk root on Windows and Linux (Xvfb). Run synthetic CPU
+  training, validation and prediction through the application workflows.
+
 ## v0.2.1 - Windows Support
 
 This release makes Windows a first-class platform for the desktop GUI and the

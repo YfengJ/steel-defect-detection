@@ -53,6 +53,19 @@ The repository vendors Ultralytics 8.0.182 under `ultralytics/`. Do not install
 another Ultralytics version on top of the local source when reproducing project
 behavior.
 
+## Application Layout
+
+Keep the root scripts as entry points. Put argument parsing and human-readable
+output in `steel_defect/cli.py`, and model calls in `steel_defect/workflows.py`.
+Keep `--help` usable without loading PyTorch or opening a display.
+
+The Tk application owns the widgets in `steel_defect/desktop/`. The task
+controller snapshots form inputs on the main thread and delegates child
+processes to `ProcessRunner`. Background jobs post callbacks to the main
+thread. Test task logic directly without Tk, and exercise the actual window
+in the single lifecycle test. Keep the `METRICS_JSON ` line in sync with
+`steel_defect/results.py`.
+
 ## Required Checks
 
 Run these before opening a pull request:
@@ -60,31 +73,16 @@ Run these before opening a pull request:
 ```bash
 python -m ruff check \
   train.py predict.py val.py video_predict.py path_validation.py translate.py \
-  ui.py gui_logic.py cli_support.py scripts tests
-
-python -m pytest \
-  tests/test_repository_hygiene.py \
-  tests/test_path_validation.py \
-  tests/test_dependency_contracts.py \
-  tests/test_gui_recovery.py \
-  tests/test_gui_logic.py \
-  tests/test_video_predict.py \
-  tests/test_translate.py \
-  tests/test_cli_support.py \
-  tests/test_gui_startup.py \
-  -q
-
-python tests/test_cli_smoke.py
-python -m pytest tests/test_training_smoke.py -q
+  ui.py gui_logic.py cli_support.py steel_defect scripts tests
+python -m pytest tests -q
 python scripts/check_repository_hygiene.py
 python -m compileall .
 ```
 
 The training smoke test creates two synthetic images per split, trains a
 YOLOv8n model for one epoch at 64 px on CPU, and validates the generated
-checkpoint. All data and outputs use pytest's temporary directory. It added
-about 16 seconds on the maintainer's Apple Silicon CPU; hosted CI timing may
-vary.
+checkpoint. It also verifies that both prediction images are written.
+All data and outputs use pytest's temporary directory.
 
 Python 3.10 is the CI baseline. CI runs the same checks on Ubuntu and Windows.
 Platform-specific changes should also include the local environment and manual
@@ -92,10 +90,9 @@ command used for verification.
 
 The GUI callback tests exercise the task methods without opening a window.
 `tests/test_gui_startup.py` opens the real window, builds every page in both
-themes and closes it; it is skipped where no display is available (the Linux
-CI job). Neither covers rendering details or operating-system camera
-permissions. Use
-the [GUI smoke checklist](docs/gui-smoke.md) for those manual checks.
+themes and closes it. Linux CI uses `xvfb-run -a python -m pytest tests -q`.
+The window test skips on local Linux machines without a display. For rendering
+and camera permissions, use the [GUI smoke checklist](docs/gui-smoke.md) for those manual checks.
 
 ## Dependency Policy
 
