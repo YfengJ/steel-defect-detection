@@ -1,5 +1,6 @@
 """Check CLI and workflow contracts without loading model weights."""
 
+import json
 import sys
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -29,7 +30,7 @@ def test_prediction_consumes_entire_stream_and_keeps_gui_labels(monkeypatch, tmp
     assert processed == list(range(5))
 
 
-def test_validation_reports_only_evaluated_classes(monkeypatch, capsys):
+def test_validation_reports_only_evaluated_classes(monkeypatch, capsys, tmp_path):
     box = SimpleNamespace(
         ap_class_index=[1],
         class_result=lambda index: (0.8, 0.7, 0.75, 0.5),
@@ -40,14 +41,15 @@ def test_validation_reports_only_evaluated_classes(monkeypatch, capsys):
         map=0.5,
     )
     model = Mock(names=["absent", "scratches"])
-    model.val.return_value = SimpleNamespace(box=box)
+    model.val.return_value = SimpleNamespace(box=box, save_dir=tmp_path)
     monkeypatch.setattr(workflows, "load_model", lambda path: model)
 
-    val.main(["--model", "local.pt", "--split", "test"])
-    model.val.assert_called_once_with(split="test", verbose=True)
+    val.main(["--model", "local.pt", "--split", "test", "--project", str(tmp_path), "--name", "check"])
+    model.val.assert_called_once_with(split="test", verbose=True, project=str(tmp_path), name="check")
     output = capsys.readouterr().out
     assert "absent" not in output
     summary = parse_metrics_line(output.splitlines()[-1])
+    assert json.loads((tmp_path / "metrics.json").read_text(encoding="utf-8")) == summary
     assert summary["classes"][0]["name"] == "scratches"
     assert summary["classes"][0]["map"] == 0.5
 

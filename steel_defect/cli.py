@@ -85,6 +85,7 @@ def parse_val_args(argv=None):
     parser.add_argument("--model", required=True, help="模型权重路径")
     parser.add_argument("--data", help="可选，覆盖模型中的 data 配置")
     parser.add_argument("--split", default="val", choices=["val", "test"], help="验证划分")
+    _add_output(parser, "val")
     return parser.parse_args(argv)
 
 

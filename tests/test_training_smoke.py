@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+import yaml
 from PIL import Image
 
 from steel_defect.workflows import predict, train, validate
@@ -61,7 +62,13 @@ def test_cpu_training_validation_and_prediction_smoke(tmp_path: Path) -> None:
     best_weight = directory / "weights" / "best.pt"
     assert best_weight.is_file()
 
-    summary = validate(model=best_weight, data=config, name="val-smoke", **options)
+    snapshot = directory / "dataset.yaml"
+    args = yaml.safe_load((directory / "args.yaml").read_text(encoding="utf-8"))
+    assert Path(args["data"]) == snapshot.resolve()
+    assert Path(yaml.safe_load(snapshot.read_text(encoding="utf-8"))["path"]) == (tmp_path / "dataset").resolve()
+    config.unlink()
+    summary = validate(model=best_weight, name="val-smoke", **options)
+    assert (output_root / "val-smoke/metrics.json").is_file()
     assert 0 <= summary["map"] <= 1
     assert 0 <= summary["map50"] <= 1
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .reports import save_metrics
 from .results import metrics_summary
 
 
@@ -28,11 +29,12 @@ def load_model(path):
 
 def train(*, model, data, device=None, **options) -> Path:
     """Return the actual experiment directory, including any YOLO-added suffix."""
-    from .dataset import resolved_dataset_config_path
+    from .dataset import resolved_dataset_config_path, snapshot_training_data
 
     options.update(device_options(device))
     with resolved_dataset_config_path(data) as config:
         detector = load_model(model)
+        detector.add_callback("on_pretrain_routine_start", snapshot_training_data)
         detector.train(data=str(config), **options)
         return Path(detector.trainer.save_dir)
 
@@ -47,7 +49,9 @@ def validate(*, model, data=None, split="val", device=None, **options) -> dict:
             metrics = detector.val(data=str(config), split=split, **options)
     else:
         metrics = detector.val(split=split, **options)
-    return metrics_summary(metrics.box, detector.names)
+    summary = metrics_summary(metrics.box, detector.names)
+    save_metrics(metrics.save_dir, summary)
+    return summary
 
 
 def predict(*, model, source, project, name, conf=0.25, device=None, **options) -> Path:

@@ -92,6 +92,18 @@ def test_validate_directory_source_accepts_existing_directory(tmp_path: Path) ->
     assert validate_directory_source(tmp_path, "图片目录") is None
 
 
+def test_empty_directory_input_does_not_select_working_directory():
+    assert validate_directory_source("") is not None
+
+
+def test_local_dataset_resolution_excludes_download_hook(tmp_path):
+    config = tmp_path / "dataset.yaml"
+    config.write_text("path: .\ndownload: ignored\n", encoding="utf-8")
+    with resolved_dataset_config_path(config) as resolved:
+        assert "download" not in load_dataset_config(resolved)
+    assert load_dataset_config(config)["download"] == "ignored"
+
+
 def test_validate_directory_source_reports_missing_directory(tmp_path: Path) -> None:
     message = validate_directory_source(tmp_path / "missing", "图片目录")
 

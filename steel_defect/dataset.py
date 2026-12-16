@@ -32,7 +32,10 @@ def load_dataset_config(value: PathLike) -> dict:
     if not isinstance(config, dict):
         raise ValueError("Dataset YAML must contain a top-level mapping.")
 
-    dataset_root = _resolve(config_path.parent, config.get("path", ".")).resolve()
+    root = config.get("path") or "."
+    if not isinstance(root, str):
+        raise ValueError("Dataset 'path' must be a directory name.")
+    dataset_root = _resolve(config_path.parent, root).resolve()
     resolved = dict(config)
     resolved["path"] = str(dataset_root)
     return resolved
@@ -42,6 +45,9 @@ def load_dataset_config(value: PathLike) -> dict:
 def resolved_dataset_config_path(value: PathLike) -> Iterator[Path]:
     """Yield a temporary YAML that is independent of Ultralytics settings."""
     config = load_dataset_config(value)
+    # This application consumes local data only. Do not forward executable
+    # download hooks from third-party YAML to the vendored dataset loader.
+    config.pop("download", None)
     with TemporaryDirectory(prefix="steel-defect-dataset-") as temp_dir:
         resolved_path = Path(temp_dir) / "dataset.yaml"
         resolved_path.write_text(
@@ -49,6 +55,30 @@ def resolved_dataset_config_path(value: PathLike) -> Iterator[Path]:
             encoding="utf-8",
         )
         yield resolved_path
+
+
+def snapshot_training_data(trainer) -> None:
+    """Point args.yaml and subsequent checkpoints at this run's resolved YAML."""
+    from ultralytics.utils import RANK, yaml_save
+
+    if RANK not in (-1, 0):
+        return
+
+    # The trainer has now chosen the actual (possibly numbered) directory.
+    # Preserve previous snapshots even when --exist-ok is explicitly requested.
+    directory = Path(trainer.save_dir).resolve()
+    content = Path(trainer.args.data).read_bytes()
+    snapshot = directory / "dataset.yaml"
+    index = 1
+    while snapshot.exists():
+        if snapshot.is_file() and snapshot.read_bytes() == content:
+            break
+        index += 1
+        snapshot = directory / f"dataset{index}.yaml"
+    else:
+        snapshot.write_bytes(content)
+    trainer.args.data = str(snapshot)
+    yaml_save(directory / "args.yaml", vars(trainer.args).copy())
 
 
 def _label_path(image_path: Path) -> Path | None:
@@ -76,7 +106,7 @@ def validate_file_source(value: PathLike, label: str = "输入文件") -> str | 
 
 def validate_directory_source(value: PathLike, label: str = "输入目录") -> str | None:
     path = _path(value)
-    if not path.is_dir():
+    if not str(value).strip() or not path.is_dir():
         return f"找不到{label}：{path}。请重新选择本地目录。"
     return None
 
