@@ -10,7 +10,7 @@ import pytest
 
 from steel_defect import video
 from steel_defect.desktop import processes, tasks
-from steel_defect.reports import PREDICTIONS
+from steel_defect.reports import PREDICTIONS, save_metrics
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -376,16 +376,32 @@ def test_stopped_training_reports_stop_instead_of_failure(gui):
     assert not gui._training_stopped
 
 
-def test_validation_metrics_line_updates_view(gui):
+def test_successful_validation_loads_metrics_from_the_run_directory(gui):
     _set_inputs(gui)
     gui.processes.run = Mock()
-
     gui.start_validation()
-    on_line = gui.processes.run.call_args.kwargs["log_callback"]
-    on_line("mAP50 : 0.7")
-    on_line('METRICS_JSON {"precision": 0.7, "classes": []}')
 
-    gui.view.show_validation_metrics.assert_called_once_with({"precision": 0.7, "classes": []})
+    cmd = gui.processes.run.call_args.args[0]
+    directory = Path(cmd[cmd.index("--project") + 1]) / cmd[cmd.index("--name") + 1]
+    directory.mkdir(parents=True)
+    summary = dict(precision=0.7, recall=0.65, map50=0.6, map75=0.3, map=0.4, classes=[])
+    save_metrics(directory, summary)
+    gui.processes.run.call_args.kwargs["finish_callback"](0)
+
+    gui.view.show_validation_metrics.assert_called_once_with(summary, directory)
+    gui.view.on_validation_finished.assert_called_once_with(0)
+    assert gui.view.update_status.call_args.args[1] == "success"
+
+
+@pytest.mark.parametrize("task", ["training", "validation"])
+def test_zero_exit_without_artifacts_is_not_success(gui, task):
+    _set_inputs(gui)
+    gui.processes.run = Mock()
+    getattr(gui, f"start_{task}")()
+    gui.processes.run.call_args.kwargs["finish_callback"](0)
+    assert gui.view.update_status.call_args.args[1] == "danger"
+    gui.view.show_toast.assert_not_called()
+    assert not gui.validation_active and not gui.training_active
 
 
 def test_post_is_ignored_after_close(gui):

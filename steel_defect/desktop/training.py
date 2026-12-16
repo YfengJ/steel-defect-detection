@@ -204,6 +204,15 @@ class TrainingPages:
             form, text="开始验证", command=self.tasks.start_validation, bootstyle="primary", padding=(10, 9)
         )
         self.val_button.pack(fill="x", pady=(4, 0))
+        self._val_run_dir = None
+        self.val_open = ttk.Button(
+            form,
+            text="打开验证目录",
+            state="disabled",
+            bootstyle="secondary",
+            command=lambda: self._open_output(self._val_run_dir),
+        )
+        self.val_open.pack(fill="x", pady=(8, 0))
 
         card, notes = self.card(left, "指标说明")
         card.pack(fill="x", pady=(16, 0))
@@ -237,6 +246,9 @@ class TrainingPages:
         box.pack(fill="both", expand=True)
 
     def on_validation_started(self):
+        self._last_metrics = None
+        self._val_run_dir = None
+        self.val_open.configure(state="disabled")
         self.val_button.configure(state="disabled")
         self.val_state.configure(text="验证中…")
         self.val_table.delete(*self.val_table.get_children())
@@ -247,8 +259,10 @@ class TrainingPages:
         self.val_button.configure(state="normal")
         self.val_state.configure(text="完成" if returncode == 0 else "失败，请查看日志")
 
-    def show_validation_metrics(self, metrics):
+    def show_validation_metrics(self, metrics, directory=None):
         self._last_metrics = metrics
+        self._val_run_dir = directory
+        self.val_open.configure(state="normal" if directory else "disabled")
         for label, key in zip(self.val_metric_labels, ("precision", "recall", "map50", "map")):
             label.configure(text=f"{metrics.get(key, 0):.3f}")
         self.val_table.delete(*self.val_table.get_children())

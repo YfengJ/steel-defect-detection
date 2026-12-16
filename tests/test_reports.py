@@ -10,7 +10,14 @@ import pytest
 
 from steel_defect import workflows
 from steel_defect.classes import display_name
-from steel_defect.reports import PREDICTIONS, export_batch_csv, read_predictions, save_metrics, save_predictions
+from steel_defect.reports import (
+    PREDICTIONS,
+    export_batch_csv,
+    read_metrics,
+    read_predictions,
+    save_metrics,
+    save_predictions,
+)
 
 
 def _prediction(directory, name, label=None):
@@ -98,3 +105,10 @@ def test_metrics_write_failure_preserves_previous_report(tmp_path):
     with pytest.raises(ValueError):
         save_metrics(tmp_path, {"map": float("nan")})
     assert json.loads((tmp_path / "metrics.json").read_text(encoding="utf-8")) == {"map": 0.5}
+
+
+@pytest.mark.parametrize("payload", ["{}", "[]", '{"classes":[],"precision":NaN}', '{"classes":null}'])
+def test_invalid_evaluation_report_rejected(tmp_path, payload):
+    (tmp_path / "metrics.json").write_text(payload, encoding="utf-8")
+    with pytest.raises(ValueError):
+        read_metrics(tmp_path)

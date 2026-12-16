@@ -18,24 +18,25 @@ from ..dataset import (
     validate_model_path,
     validate_video_source,
 )
-from ..reports import read_predictions
-from ..results import parse_metrics_line
-from ..runtime import absolute_path, device_arg, parse_confidence, parse_positive_int, python_executable
+from ..reports import read_metrics, read_predictions
+from ..runtime import absolute_path, device_arg, device_options, parse_confidence, parse_positive_int, python_executable
 from ..video import video_capture, video_source
-from ..workflows import device_options, load_model
+from ..workflows import load_model
 from .processes import ROOT, ProcessRunner
 
 RUNS_DIR = ROOT / "runs" / "detect"
 PYTHON = python_executable()
 
 
-def _device_args(choice):
-    device = device_arg(choice)
-    return ["--device", device] if device else []
-
-
-def _run_name(prefix):
-    return f"{prefix}_{datetime.now():%Y%m%d_%H%M%S_%f}"
+def _job(script, prefix, model, device, **options):
+    """Keep CLI paths, output naming and optional device flags identical for all pages."""
+    directory = RUNS_DIR / f"{prefix}_{datetime.now():%Y%m%d_%H%M%S_%f}"
+    cmd = [PYTHON, str(ROOT / script), "--model", absolute_path(model)]
+    options.update(project=directory.parent, name=directory.name, device=device_arg(device))
+    for key, value in options.items():
+        if value is not None:
+            cmd.extend([f"--{key}", str(value)])
+    return cmd, directory
 
 
 class TaskController:
@@ -101,30 +102,18 @@ class TaskController:
             if message:
                 self.view.show_validation_error(message)
                 return
+        cmd, run_dir = _job(
+            "train.py",
+            "train",
+            self.view.train_model.get(),
+            self.view.train_device.get(),
+            data=absolute_path(self.view.train_data.get()),
+            epochs=epochs,
+            batch=batch,
+            imgsz=imgsz,
+            workers=workers,
+        )
         self.training_active = True
-        run_name = _run_name("train")
-        run_dir = RUNS_DIR / run_name
-        cmd = [
-            PYTHON,
-            str(ROOT / "train.py"),
-            "--model",
-            absolute_path(self.view.train_model.get()),
-            "--data",
-            absolute_path(self.view.train_data.get()),
-            "--epochs",
-            str(epochs),
-            "--batch",
-            str(batch),
-            "--imgsz",
-            str(imgsz),
-            "--workers",
-            str(workers),
-            "--project",
-            str(RUNS_DIR),
-            "--name",
-            run_name,
-        ]
-        cmd += _device_args(self.view.train_device.get())
         self.view.on_training_started(run_dir, epochs)
         self.view.update_status("训练进行中…", "primary")
         self.view.log("启动训练进程…", "SYSTEM")
@@ -133,6 +122,9 @@ class TaskController:
             self.training_active = False
             stopped = self._training_stopped
             self._training_stopped = False
+            if not stopped and not returncode and not (run_dir / "weights" / "best.pt").is_file():
+                self.view.log(f"训练进程结束，但找不到最佳权重：{run_dir / 'weights' / 'best.pt'}", "ERROR")
+                returncode = 1
             self.view.on_training_finished(returncode, run_dir)
             if stopped:
                 self.view.update_status("训练已停止", "warning")
@@ -158,28 +150,26 @@ class TaskController:
                 self.view.show_validation_error(message)
                 return
 
+        cmd, directory = _job(
+            "val.py",
+            "val",
+            self.view.val_model.get(),
+            self.view.val_device.get(),
+            data=absolute_path(self.view.val_data.get()),
+            split=self.view.val_split.get(),
+        )
         self.validation_active = True
         self.view.on_validation_started()
         self.view.update_status("验证进行中…", "primary")
-        cmd = [
-            PYTHON,
-            str(ROOT / "val.py"),
-            "--model",
-            absolute_path(self.view.val_model.get()),
-            "--data",
-            absolute_path(self.view.val_data.get()),
-            "--split",
-            self.view.val_split.get(),
-        ]
-        cmd += _device_args(self.view.val_device.get())
-
-        def on_line(msg):
-            metrics = parse_metrics_line(msg)
-            if metrics is not None:
-                self.view.show_validation_metrics(metrics)
 
         def on_val_finish(returncode):
             self.validation_active = False
+            if not returncode:
+                try:
+                    self.view.show_validation_metrics(read_metrics(directory), directory)
+                except (OSError, ValueError, KeyError, TypeError) as error:
+                    self.view.log(f"无法读取验证报告：{error}", "ERROR")
+                    returncode = 1
             self.view.on_validation_finished(returncode)
             if returncode:
                 self._task_failed("验证失败，请查看日志")
@@ -187,7 +177,7 @@ class TaskController:
             self.view.update_status("验证完成", "success")
             self.view.show_toast("验证完成", "指标已更新", bootstyle="success")
 
-        self.processes.run(cmd, log_callback=on_line, finish_callback=on_val_finish, task="val")
+        self.processes.run(cmd, finish_callback=on_val_finish, task="val")
 
     def start_prediction(self):
         view = self.view
@@ -223,22 +213,7 @@ class TaskController:
 
         # Capture all inputs now: the user can edit the form while inference runs.
         source = Path(absolute_path(source))
-        run_dir = RUNS_DIR / _run_name("batch" if batch else "single")
-        cmd = [
-            PYTHON,
-            str(ROOT / "predict.py"),
-            "--model",
-            absolute_path(model),
-            "--source",
-            str(source),
-            "--conf",
-            f"{conf:g}",
-            "--name",
-            run_dir.name,
-            "--project",
-            str(RUNS_DIR),
-            *_device_args(device),
-        ]
+        cmd, run_dir = _job("predict.py", "batch" if batch else "single", model, device, source=source, conf=conf)
         title = "批量检测" if batch else "单图检测"
         self._busy.add(task)
         self.view.update_status(f"{title}进行中…", "primary")

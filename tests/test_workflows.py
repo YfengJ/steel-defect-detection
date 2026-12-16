@@ -81,3 +81,15 @@ def test_explicit_unavailable_mps_reports_cpu_alternative(monkeypatch):
         workflows.device_options("mps")
     assert workflows.device_options(None) == {}
     assert workflows.device_options("0,1") == {"device": "0,1"}
+
+
+@pytest.mark.parametrize("device", ["cuda", "cuda:0", "0", 0])
+def test_cpu_only_install_reports_cuda_alternative(monkeypatch, device):
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(version=SimpleNamespace(cuda=None)))
+    with pytest.raises(ValueError, match="--device cpu"):
+        workflows.device_options(device)
+
+
+def test_gpu_index_zero_is_not_auto(monkeypatch):
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(version=SimpleNamespace(cuda="12.1")))
+    assert workflows.device_options(0) == {"device": "0"}

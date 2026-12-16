@@ -6,19 +6,7 @@ from pathlib import Path
 
 from .reports import save_metrics, save_predictions
 from .results import list_images, metrics_summary
-
-
-def device_options(device: str | None) -> dict:
-    """Omit auto selection and prevent silent CPU fallback for explicit MPS."""
-    if not device:
-        return {}
-    if device.lower() in ("mps", "mps:0"):
-        import torch
-
-        mps = getattr(torch.backends, "mps", None)
-        if not (mps and mps.is_available() and int(torch.__version__.split(".")[0]) >= 2):
-            raise ValueError("MPS 不可用，请检查 macOS 和 PyTorch 版本，或改用 --device cpu。")
-    return {"device": device}
+from .runtime import device_options
 
 
 def load_model(path):

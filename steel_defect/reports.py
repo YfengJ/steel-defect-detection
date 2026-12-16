@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 from contextlib import ExitStack, contextmanager
 from dataclasses import asdict
 from pathlib import Path
@@ -33,6 +34,20 @@ def save_metrics(directory: Path, summary: dict) -> None:
     with _write_report(path) as output:
         json.dump(summary, output, ensure_ascii=False, indent=2, allow_nan=False)
         output.write("\n")
+
+
+def read_metrics(directory: Path) -> dict:
+    """Display a successful evaluation only when it produced a complete report."""
+    summary = json.loads((directory / "metrics.json").read_text(encoding="utf-8"))
+    if not isinstance(summary, dict) or not isinstance(summary.get("classes"), list):
+        raise ValueError("验证报告格式错误。")
+    for row in [summary, *summary["classes"]]:
+        if not isinstance(row, dict) or (row is not summary and not isinstance(row.get("name"), str)):
+            raise ValueError("验证报告缺少类别名称。")
+        for key in ("precision", "recall", "map50", "map"):
+            if not math.isfinite(row[key]):
+                raise ValueError(f"验证指标无效：{key}")
+    return summary
 
 
 def _image_result(result) -> ImageResult:

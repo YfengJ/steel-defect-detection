@@ -13,6 +13,29 @@ DEVICE_AUTO = "自动"
 _PROGRESS_RE = re.compile(r"\d{1,3}%\|")
 
 
+def mps_available(torch):
+    backend = getattr(torch.backends, "mps", None)
+    return bool(backend and backend.is_available() and int(torch.__version__.split(".")[0]) >= 2)
+
+
+def device_options(device: str | None) -> dict:
+    """Validate explicit accelerators without initializing CUDA before YOLO selects GPUs."""
+    choice = device_arg(device)
+    if not choice:
+        return {}
+    if choice.lower() in ("mps", "mps:0"):
+        import torch
+
+        if not mps_available(torch):
+            raise ValueError("MPS 不可用，请检查 macOS 和 PyTorch 版本，或改用 --device cpu。")
+    elif choice.lower().startswith("cuda") or choice.isdecimal():
+        import torch
+
+        if not (torch.version.cuda or getattr(torch.version, "hip", None)):
+            raise ValueError("当前 PyTorch 不支持 CUDA。请安装匹配的 GPU 版本，或改用 --device cpu。")
+    return {"device": choice}
+
+
 def detect_devices():
     """Return (device choices, human readable accelerator label)."""
     choices = [DEVICE_AUTO, "cpu"]
@@ -23,7 +46,7 @@ def detect_devices():
         if torch.cuda.is_available():
             choices.append("0")
             label = f"CUDA · {torch.cuda.get_device_name(0)}"
-        if getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
+        if mps_available(torch):
             choices.append("mps")
             if label == "CPU":
                 label = "Apple MPS"
@@ -61,7 +84,7 @@ def parse_positive_int(value: object, allow_zero: bool = False) -> int | None:
 
 def device_arg(choice: object) -> str | None:
     """Map the GUI device choice to a CLI ``--device`` value (None = auto)."""
-    text = str(choice or "").strip()
+    text = str(choice).strip() if choice is not None else ""
     return None if not text or text == DEVICE_AUTO else text
 
 

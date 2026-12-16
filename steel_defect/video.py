@@ -4,8 +4,8 @@ import math
 from contextlib import contextmanager
 from pathlib import Path
 
-from .runtime import is_windows
-from .workflows import device_options, load_model
+from .runtime import device_options, is_windows
+from .workflows import load_model
 
 
 def video_source(value: object) -> int | str:
