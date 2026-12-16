@@ -1,6 +1,3 @@
-import ast
-import argparse
-from pathlib import Path
 import sys
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -8,7 +5,7 @@ from unittest.mock import Mock
 import cv2
 import pytest
 
-from video_predict import VideoPredictor
+from video_predict import VideoPredictor, main
 
 
 @pytest.fixture
@@ -18,7 +15,7 @@ def video_runtime(monkeypatch):
     capture = Mock()
     capture.isOpened.return_value = True
     capture.get.side_effect = [64, 64, 25]
-    capture.read.return_value = (False, None)
+    capture.read.side_effect = [(True, object()), (False, None)]
     writer = Mock()
     writer.isOpened.return_value = True
     monkeypatch.setattr(cv2, "VideoCapture", Mock(return_value=capture))
@@ -46,7 +43,6 @@ def test_unopened_writer_is_an_error_and_releases_resources(video_runtime):
 
 def test_inference_failure_releases_resources(video_runtime):
     capture, writer, model = video_runtime
-    capture.read.return_value = (True, object())
     model.side_effect = RuntimeError("inference failed")
     with pytest.raises(RuntimeError, match="inference failed"):
         VideoPredictor.run("local.pt", "input.mp4")
@@ -73,19 +69,32 @@ def test_invalid_dimensions_are_rejected(video_runtime):
 
 
 def test_cli_exits_unsuccessfully_on_video_failure(monkeypatch):
-    source_path = Path(__file__).resolve().parents[1] / "video_predict.py"
-    module = ast.parse(source_path.read_text(encoding="utf-8"))
-    entrypoint = module.body[-1]
-    monkeypatch.setattr(sys, "argv", ["video_predict.py", "local.pt", "bad.mp4"])
-    namespace = {
-        "__name__": "__main__",
-        "argparse": argparse,
-        "VideoPredictor": SimpleNamespace(run=Mock(side_effect=OSError("writer failed"))),
-        "use_utf8_output": Mock(),
-    }
+    monkeypatch.setattr(VideoPredictor, "run", Mock(side_effect=OSError("writer failed")))
     with pytest.raises(SystemExit) as error:
-        exec(compile(ast.Module(body=[entrypoint], type_ignores=[]), str(source_path), "exec"), namespace)
+        main(["local.pt", "bad.mp4"])
     assert error.value.code == 1
+
+
+def test_empty_source_leaves_output_untouched(video_runtime):
+    capture, _, _ = video_runtime
+    capture.read.side_effect = [(False, None)]
+    with pytest.raises(ValueError, match="首帧"):
+        VideoPredictor.run("local.pt", "empty.mp4")
+    cv2.VideoWriter.assert_not_called()
+    capture.release.assert_called_once()
+
+
+def test_input_cannot_be_overwritten(video_runtime, tmp_path):
+    video = tmp_path / "source.mp4"
+    with pytest.raises(ValueError, match="相同"):
+        VideoPredictor.run("local.pt", video, video)
+    cv2.VideoWriter.assert_not_called()
+
+
+def test_video_cli_forwards_device(video_runtime):
+    _, _, model = video_runtime
+    main(["local.pt", "input.mp4", "--device", "cpu"])
+    assert model.call_args.kwargs["device"] == "cpu"
 
 
 def test_labels_are_drawn_with_one_color_conversion_per_frame(video_runtime, monkeypatch):

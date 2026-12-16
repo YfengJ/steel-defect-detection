@@ -50,9 +50,27 @@ def test_video_predict_help() -> None:
     assert_help_succeeds("video_predict.py", "source")
 
 
+def test_module_commands_have_dependency_free_help() -> None:
+    for name in ("train", "predict", "val", "video", "gui", "demo"):
+        result = subprocess.run(
+            [sys.executable, "-S", "-m", "steel_defect", name, "--help"],
+            cwd=REPO_ROOT,
+            text=True,
+            encoding="utf-8",
+            capture_output=True,
+            check=False,
+        )
+        assert result.returncode == 0, result.stderr
+        assert f"python -m steel_defect {name}" in result.stdout
+        if name != "gui":
+            assert "--device" in result.stdout
+
+
 if __name__ == "__main__":
     test_train_help()
     test_predict_help()
+    test_predict_device_help()
     test_val_help()
     test_video_predict_help()
+    test_module_commands_have_dependency_free_help()
     print("CLI smoke tests passed.")

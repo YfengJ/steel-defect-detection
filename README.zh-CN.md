@@ -22,11 +22,11 @@ VOC 标注转换、训练、验证、图片/文件夹/视频检测，以及在�
 
 - **桌面应用**：左侧导航工作台，支持深色和浅色主题，每个页面都能选择 CPU / Apple MPS / CUDA。支持 Windows、macOS 和 Linux，Windows 提供一键安装和启动脚本。
 - **单图检测**：可在原图和检测结果间切换，逐条列出缺陷的置信度和面积占比。
-- **批量检测**：给出文件夹级统计、类别分布图、置信度分布图和逐图明细；双击一行即可打开对应结果图。
+- **批量检测**：给出文件夹级统计、类别分布图、置信度分布图和逐图明细；双击一行可查看结果图，也可以将逐图明细导出为 CSV。
 - **视频与摄像头**：实时推理并自动丢弃积压帧，显示 FPS 和当前帧缺陷数。
 - **模型训练**：每次训练写入独立目录，并根据 `results.csv` 实时绘制 mAP 和损失曲线；可在应用内停止训练。
-- **模型验证**：显示整体 Precision / Recall / mAP，以及从 `val.py` 解析出的各类别结果。
-- **命令行脚本**：每一步都有对应脚本，并在 CI 中测试（Ruff、单元测试、CLI smoke 测试、合成数据 CPU 训练/验证），覆盖 Linux 和 Windows。
+- **模型验证**：从本次运行的 `metrics.json` 报告中读取整体 Precision、Recall、mAP 和各类别的结果。
+- **命令行脚本**：每一步都有对应脚本，并在 CI 中测试（Ruff、单元测试、CLI 冒烟测试、GUI 启动、合成数据 CPU 训练、验证和预测），覆盖 Linux 和 Windows。
 
 ## 快速开始
 
@@ -41,6 +41,17 @@ python -m pip install -r requirements.txt
 
 Windows 用户也可以直接运行 `scripts\windows\setup.bat`（有 NVIDIA 显卡时加 `cuda` 参数），
 然后双击 `start_gui.bat` 启动，详见 [docs/windows.md](docs/windows.md)。
+
+**还没有数据集和权重？** 可以先运行 CI 也在用的 CPU 演示：
+
+```bash
+python -m steel_defect demo
+```
+
+命令会生成 4 张 64 × 64 的合成图片，从零开始训练 YOLOv8n 一轮，再加载生成的权重完成验证和预测。
+在终端打印的 `runs/demo-*/` 目录里，可以查看 `val/metrics.json` 和 `predict/batch.csv`。
+演示仅检查安装和流程，不衡量真实检测精度，未检出缺陷属于正常情况。真实数据的结果见下方基线实验。
+在 Apple Silicon 上也可以加 `--device mps`。
 
 启动 GUI：
 
@@ -97,6 +108,9 @@ YOLOv8s、50 个 epoch、640 px、batch 16。在 Apple M5 (MPS) 上用本地 1,4
 
 ## 命令行使用
 
+运行 `python -m steel_defect --help` 查看全部命令。例如，`python -m steel_defect predict`
+与 `python predict.py` 接受相同参数。原有脚本和 Windows 启动器仍可使用。
+
 ### 训练
 
 ```bash
@@ -112,7 +126,8 @@ python train.py --model yolov8n.pt --data dataset.yaml --epochs 50 --batch 16 --
 | `--project` / `--name` | `runs/detect` / `train_result` | 不会复用已有目录，新的训练会写入 `train_result2`、`train_result3`… |
 | `--exist-ok` | 关闭 | 有意复用目录；这会覆盖旧权重，并把新指标追加到旧 `results.csv` |
 
-训练结束时会打印最终权重路径。
+训练结束时会打印实际运行目录，其中有 `weights/best.pt` 和解析后的 `dataset.yaml` 快照。
+快照只记录本地路径，不复制图片。新权重在原机器上可直接引用快照验证，迁移目录或使用旧权重时请指定 `--data`。
 
 ### 验证
 
@@ -121,8 +136,9 @@ python val.py --model runs/detect/train_result/weights/best.pt --data dataset.ya
 python val.py --model best.pt --data dataset.yaml --split test --device cpu
 ```
 
-`val.py` 会输出 Precision、Recall、mAP50、mAP50-95、mAP75 和各类别结果，并额外打印一行
-`METRICS_JSON {...}`，供 GUI 等工具读取。
+`val.py` 会输出 Precision、Recall、mAP50、mAP50-95、mAP75 和评估器返回的各类别结果，并额外打印一行
+`METRICS_JSON {...}`，同时将相同的指标写入 `metrics.json`。可用 `--project` 和 `--name`
+设置输出目录，默认是 `runs/detect/val`。
 
 ### 预测
 
@@ -131,14 +147,19 @@ python predict.py --model best.pt --source path/to/image.jpg --conf 0.25 --devic
 python predict.py --model best.pt --source path/to/folder/ --name my_batch
 ```
 
-标注后的图片和带置信度的 YOLO 标签保存在 `runs/detect/<name>/`。
+标注后的图片和带置信度的 YOLO 标签保存在 `runs/detect/<name>/`，同名运行会自动追加序号。
+`predictions.jsonl` 每行对应一张图片，未检出缺陷的图片也有记录。
+[查看报告格式与示例](docs/sample_inference.md#image-reports)。
 
 ### 视频
 
 ```bash
-python video_predict.py best.pt path/to/video.mp4 --output output.mp4 --conf 0.25
+python video_predict.py best.pt path/to/video.mp4 --output output.mp4 --conf 0.25 --device cpu
 python video_predict.py best.pt 0          # 摄像头 0
 ```
+
+请将视频输出到与输入文件不同的路径。上述四个命令均支持 `--device`，省略时由 YOLO 自动选择设备。
+在 Apple Silicon 上使用 GPU 时，请显式指定 `--device mps`。若 MPS 不可用，可改用 `--device cpu`。
 
 ## 数据集准备
 
@@ -175,15 +196,24 @@ python translate.py
 
 ```text
 steel-defect-detection/
-├── ui.py                  # 桌面 GUI（ttkbootstrap）
-├── gui_logic.py           # 不依赖界面的 GUI 逻辑：标签解析、批量统计、指标解析
+├── steel_defect/          # 项目应用代码
+│   ├── desktop/           # Tk 页面、任务控制与子进程管理
+│   ├── cli.py             # 统一命令入口和原有脚本的参数解析
+│   ├── demo.py            # 合成样本训练、验证和预测演示
+│   ├── reports.py         # 验证指标、逐图记录与 CSV 导出
+│   ├── workflows.py       # 训练、验证与流式预测
+│   ├── dataset.py         # 本地路径与数据集 YAML 解析
+│   ├── annotations.py     # Pascal VOC 标注转换
+│   ├── classes.py         # NEU-DET 类别编号及中英文名称
+│   ├── results.py         # 检测报告、验证指标与训练进度
+│   ├── runtime.py         # 设备与平台适配
+│   └── video.py           # 视频采集与标注视频导出
+├── ui.py                  # 桌面应用入口
 ├── train.py               # 训练 CLI
 ├── val.py                 # 验证 CLI
 ├── predict.py             # 图片 / 文件夹预测 CLI
 ├── video_predict.py       # 视频与摄像头推理 CLI
 ├── translate.py           # VOC XML → YOLO TXT 转换
-├── path_validation.py     # 本地路径与数据集 YAML 检查
-├── cli_support.py         # CLI 公共工具（UTF-8 控制台输出）
 ├── dataset.yaml           # 默认数据集配置
 ├── start_gui.bat          # Windows GUI 启动脚本（不弹控制台窗口）
 ├── scripts/windows/       # Windows 一键安装脚本
@@ -193,7 +223,8 @@ steel-defect-detection/
 └── ultralytics/           # 内置 Ultralytics 8.0.182
 ```
 
-`datasets/`、`runs/`、`weights/` 和 `*.pt` 文件均被 git 忽略。
+下载源码后，仍可从仓库根目录运行原有脚本。`gui_logic.py`、`path_validation.py` 和
+`cli_support.py` 保留原来的导入方式。`datasets/`、`runs/`、`weights/` 和 `*.pt` 文件均由 Git 忽略。
 
 ## 兼容性说明
 

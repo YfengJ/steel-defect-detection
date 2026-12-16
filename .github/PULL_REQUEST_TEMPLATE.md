@@ -8,9 +8,9 @@ Closes #
 
 ## Verification
 
-- [ ] `python -m ruff check train.py predict.py val.py video_predict.py path_validation.py scripts tests`
-- [ ] `python -m pytest tests/test_repository_hygiene.py tests/test_path_validation.py tests/test_dependency_contracts.py -q`
-- [ ] `python tests/test_cli_smoke.py`
+- [ ] `python -m ruff check train.py predict.py val.py video_predict.py path_validation.py translate.py ui.py gui_logic.py cli_support.py steel_defect scripts tests`
+- [ ] `python -m pytest tests -q`
+- [ ] `python scripts/check_repository_hygiene.py`
 - [ ] `python -m compileall .`
 
 ## Compatibility And Artifacts

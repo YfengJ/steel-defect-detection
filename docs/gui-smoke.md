@@ -12,12 +12,12 @@ test is a GUI interaction or a headless callback test.
 | Coverage | Status |
 | --- | --- |
 | macOS arm64 headless task callbacks | Verified locally |
-| Linux headless task callbacks and GUI logic | Included in Python 3.10 CI |
+| Linux, Python 3.10 CI | Task callbacks, GUI logic and the full Tk lifecycle under Xvfb |
 | Linux (Xvfb), ttkbootstrap 2.2, CPU | Verified for v0.2.0. A scripted run of image, batch, video and validation tasks against the baseline checkpoint produced the README screenshots |
 | macOS arm64, Tk 9.0, ttkbootstrap 2.2, MPS | Verified for v0.2.0 with the same scripted image, batch, video and validation run |
 | macOS arm64, ttkbootstrap 1.14 | Verified for v0.2.0: every page builds, and theme switching and the training view work |
 | Manual mouse-driven click-through | Pending |
-| Windows Server 2022 (CI), Python 3.10, CPU | v0.2.1 CI opens the real window, builds every page in both themes and closes it, and runs all callback, CLI and training smoke tests |
+| Windows (CI), Python 3.10, CPU | CI opens the real window, builds every page in both themes and closes it, and runs all callback, CLI and training smoke tests |
 | Windows GUI interaction with a real model and camera | Pending |
 | macOS camera permissions | Pending |
 | GUI CUDA selection | Device picker exposed; untested on CUDA hardware |

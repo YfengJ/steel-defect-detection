@@ -1,5 +1,30 @@
 # Release Notes
 
+## Unreleased
+
+- Run `python -m steel_defect demo` without providing a dataset or pretrained
+  weights. The unified entry point also supports train, val, predict, video and gui.
+- Store the resolved dataset configuration alongside training outputs. Explicit
+  local YAML inputs no longer forward download hooks. Validation saves
+  `metrics.json` and still prints the machine-readable metrics line.
+- Save image detections to `predictions.jsonl`. Use fresh prediction directories
+  and reject ambiguous image names. The desktop uses actual model labels,
+  includes images without detections and exports batch summaries as CSV.
+- Check training and validation artifacts before displaying success in the GUI.
+  Report a CPU alternative for unsupported CUDA builds.
+- Organize the application under `steel_defect/` while keeping the existing
+  scripts, Windows launcher and vendored YOLO implementation.
+- Separate Tk views from task control. Handle cancellation during process
+  startup and cancel the training progress timer when a run finishes.
+- Stream prediction results to disk. Use the same evaluated classes in the
+  validation report and the GUI's `METRICS_JSON` payload.
+- Add `--device` to video export, reject input/output collisions and report
+  unreadable first frames. Report unavailable MPS explicitly.
+- Check the selected evaluation split and reject invalid VOC boxes before
+  writing labels.
+- Exercise a single Tk root on Windows and Linux (Xvfb). Run synthetic CPU
+  training, validation and prediction through the application workflows.
+
 ## v0.2.1 - Windows Support
 
 This release makes Windows a first-class platform for the desktop GUI and the

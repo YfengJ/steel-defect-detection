@@ -64,3 +64,23 @@ def test_main_converts_every_existing_split(tmp_path: Path) -> None:
 
 def test_main_reports_missing_dataset(tmp_path: Path) -> None:
     assert main(tmp_path / "missing") == 1
+
+
+@pytest.mark.parametrize("xmin", ["nan", "-1", "60", "90"])
+def test_invalid_coordinates_preserve_existing_label(tmp_path, xmin):
+    label = tmp_path / "labels" / "train" / "sample.txt"
+    label.parent.mkdir(parents=True)
+    label.write_text("previous", encoding="utf-8")
+    box = BOX.replace("<xmin>20", f"<xmin>{xmin}")
+    _write_annotation(tmp_path, "sample", _voc(f"<object><name>patches</name>{box}</object>"))
+
+    assert not convert_xml_to_txt("sample", tmp_path)
+    assert label.read_text(encoding="utf-8") == "previous"
+
+
+def test_class_ids_match_example_yaml():
+    from path_validation import load_dataset_config
+    from translate import CLASSES
+
+    example = Path(__file__).resolve().parents[1] / "dataset.yaml"
+    assert load_dataset_config(example)["names"] == dict(enumerate(CLASSES))

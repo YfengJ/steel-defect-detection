@@ -25,6 +25,18 @@ On Windows, activate the environment with:
 Python 3.10 is the CI baseline. Python 3.11 is also used for the documented
 Apple Silicon smoke check.
 
+### Try it without a checkpoint
+
+```bash
+python -m steel_defect demo
+```
+
+The demo creates a fresh directory under `runs/`. Look for
+`train/weights/best.pt`, `train/dataset.yaml`, `val/metrics.json`,
+`predict/predictions.jsonl` and `predict/batch.csv`. Use `--project` to change the
+parent directory. These generated files are local. The synthetic model is not
+a trained steel detector. Use your own trusted weights for the steps below.
+
 ## 2. Prepare Trusted Local Inputs
 
 Choose paths outside git for:
@@ -63,7 +75,28 @@ python predict.py \
 ```
 
 The rendered image is written to `runs/detect/sample_cpu/`. YOLO labels with
-confidence values are written under `runs/detect/sample_cpu/labels/`.
+confidence values are written under `runs/detect/sample_cpu/labels/` for detections.
+
+### Image reports
+
+Use the exact directory printed by the command. Repeated runs append a number
+to the directory name so labels from different runs cannot mix. Give images
+distinct stems: `sheet.jpg` and `sheet.png` would both write `sheet.txt`.
+
+`predictions.jsonl` is published when the image stream finishes. Each line is
+one JSON object. For example, an image with no detections has this record:
+
+```json
+{"name":"sheet.png","detections":[]}
+```
+
+Each detection has `cls_id`, the model's original `name`, normalized center
+coordinates `x`, `y`, normalized dimensions `w`, `h` and confidence `conf`.
+Video frames are excluded. The desktop reads this report without rescanning the
+input folder. Use **导出 CSV** on the batch page for a spreadsheet with one row
+per image: filename, count, most frequent class and maximum confidence. Known
+NEU-DET names are translated for this view. The CSV leaves class and confidence
+blank for images with no detections.
 
 ## 4. Use MPS Or CUDA
 
@@ -101,11 +134,9 @@ Check the command contract at any time without loading a model:
 python predict.py --help
 ```
 
-Generated outputs are disposable and ignored by git:
-
-```bash
-rm -rf runs/detect/sample_cpu runs/detect/sample_mps
-```
+Only remove generated directories after checking that you no longer need their
+weights or reports. Removing a training snapshot can break validation without
+`--data`.
 
 For dataset-based training, use [dataset.md](dataset.md). For common runtime
 errors, use [troubleshooting.md](troubleshooting.md).

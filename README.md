@@ -29,15 +29,16 @@ Datasets and weights are not bundled. You prepare them locally
 - **Single image:** switch between the original and the annotated image. Every
   detection is listed with its confidence and area.
 - **Batch:** per-folder statistics, class and confidence charts, and a per-image
-  table. Double-click a row to open its result image.
+  table. Double-click a row to open its image, or export the table as CSV.
 - **Video and camera:** live inference that drops stale frames, with FPS and
   per-frame defect counts.
 - **Training:** each run writes to its own directory and draws live mAP and loss
   curves from `results.csv`. A run can be stopped from the app.
-- **Validation:** overall precision, recall and mAP, plus per-class results
-  parsed from `val.py`.
+- **Validation:** view overall precision, recall, mAP and per-class results
+  from the run's `metrics.json` report.
 - **CLI scripts** for every step, tested in CI (Ruff, unit tests, CLI smoke tests,
-  and a synthetic CPU train and validate run) on Linux and Windows.
+  GUI startup, and a synthetic CPU training, validation and prediction run)
+  on Linux and Windows.
 
 ## Quick Start
 
@@ -53,6 +54,18 @@ python -m pip install -r requirements.txt
 On Windows you can instead run `scripts\windows\setup.bat` (add `cuda` for an
 NVIDIA GPU) and then double-click `start_gui.bat`. See
 [docs/windows.md](docs/windows.md).
+
+**No weights or dataset yet?** Try the same CPU workflow used in CI:
+
+```bash
+python -m steel_defect demo
+```
+
+It generates four 64 × 64 images, trains YOLOv8n from scratch for one epoch,
+then reloads the checkpoint to validate and predict. Open the printed
+`runs/demo-*/` directory to inspect `val/metrics.json` and `predict/batch.csv`.
+Zero detections are normal here. This checks your installation, not real-world
+accuracy. On Apple Silicon you can also try `--device mps`.
 
 Launch the GUI:
 
@@ -114,6 +127,10 @@ itself is not published.
 
 ## Command-line Usage
 
+Use `python -m steel_defect --help` to list the commands. For example,
+`python -m steel_defect predict` accepts the same flags as `python predict.py`.
+The root scripts and Windows launcher still work.
+
 ### Train
 
 ```bash
@@ -129,7 +146,10 @@ python train.py --model yolov8n.pt --data dataset.yaml --epochs 50 --batch 16 --
 | `--project` / `--name` | `runs/detect` / `train_result` | An existing run directory is never reused; the run becomes `train_result2`, `train_result3`, … |
 | `--exist-ok` | off | Reuse the directory on purpose. This overwrites the old weights and appends to the old `results.csv` |
 
-The final weight path is printed when training ends.
+Training prints the actual run directory. It contains `weights/best.pt` and a
+resolved `dataset.yaml` snapshot. The snapshot references local files, not
+copies of the images. New checkpoints can reuse it when validating on the same
+machine. Pass `--data` when moving a run or using older weights.
 
 ### Validate
 
@@ -139,8 +159,9 @@ python val.py --model best.pt --data dataset.yaml --split test --device cpu
 ```
 
 `val.py` prints precision, recall, mAP50, mAP50-95 and mAP75, and the
-per-class results. It also prints one `METRICS_JSON {...}` line for tools such as
-the GUI.
+per-class results for evaluated classes. It saves the same data to
+`metrics.json` and a `METRICS_JSON` line on stdout. Set `--project` and
+`--name` to choose the output location (default: `runs/detect/val`).
 
 ### Predict
 
@@ -150,14 +171,20 @@ python predict.py --model best.pt --source path/to/folder/ --name my_batch
 ```
 
 Annotated images and YOLO labels with confidences are saved under
-`runs/detect/<name>/`.
+`runs/detect/<name>/`. Repeating the same name creates a numbered directory.
+Each image gets one record in `predictions.jsonl`, including images with no
+detections. [Report formats and examples](docs/sample_inference.md#image-reports).
 
 ### Video
 
 ```bash
-python video_predict.py best.pt path/to/video.mp4 --output output.mp4 --conf 0.25
+python video_predict.py best.pt path/to/video.mp4 --output output.mp4 --conf 0.25 --device cpu
 python video_predict.py best.pt 0          # camera index 0
 ```
+
+Use a different path for the output video. All four commands accept `--device`;
+omit it to let YOLO select a device. On Apple Silicon, request `--device mps`
+explicitly. If MPS is unavailable, use `--device cpu`.
 
 ## Dataset Preparation
 
@@ -195,15 +222,24 @@ This writes `labels/<split>/` for every existing `images/<split>` directory.
 
 ```text
 steel-defect-detection/
-├── ui.py                  # Desktop GUI (ttkbootstrap)
-├── gui_logic.py           # Display-free GUI helpers: label parsing, batch stats, metrics
+├── steel_defect/          # Application code
+│   ├── desktop/           # Tk views, task controller and subprocess lifecycle
+│   ├── cli.py             # Module commands and legacy script arguments
+│   ├── demo.py            # Synthetic train / validate / predict workflow
+│   ├── reports.py         # Validation JSON, image records and CSV export
+│   ├── workflows.py       # Training, validation and streaming prediction
+│   ├── dataset.py         # Local paths and dataset YAML resolution
+│   ├── annotations.py     # Pascal VOC conversion
+│   ├── classes.py         # Shared NEU-DET class IDs and labels
+│   ├── results.py         # Detection reports, metrics and training progress
+│   ├── runtime.py         # Devices and platform helpers
+│   └── video.py           # Capture and annotated video export
+├── ui.py                  # Desktop entry point
 ├── train.py               # Training CLI
 ├── val.py                 # Validation CLI
 ├── predict.py             # Image / folder prediction CLI
 ├── video_predict.py       # Video and camera inference CLI
 ├── translate.py           # VOC XML → YOLO TXT conversion
-├── path_validation.py     # Local path and dataset YAML checks
-├── cli_support.py         # Shared CLI helpers (UTF-8 console output)
 ├── dataset.yaml           # Default dataset configuration
 ├── start_gui.bat          # Windows GUI launcher (no console window)
 ├── scripts/windows/       # Windows one-click setup
@@ -213,6 +249,8 @@ steel-defect-detection/
 └── ultralytics/           # Vendored Ultralytics 8.0.182
 ```
 
+Run the root scripts from a source checkout. Existing imports from
+`gui_logic.py`, `path_validation.py` and `cli_support.py` remain available.
 `datasets/`, `runs/`, `weights/` and `*.pt` files are git-ignored.
 
 ## Compatibility Notes

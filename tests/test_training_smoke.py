@@ -1,87 +1,39 @@
-"""Minimal CPU integration coverage for YOLO training and validation."""
+"""CPU coverage for the public synthetic workflow and its on-disk contract."""
 
-from __future__ import annotations
-
+import json
 from pathlib import Path
 
-import numpy as np
-from PIL import Image
+import yaml
 
-from path_validation import resolved_dataset_config_path
-
-
-def _write_synthetic_dataset(root: Path) -> Path:
-    dataset_root = root / "dataset"
-    for split in ("train", "val"):
-        image_dir = dataset_root / "images" / split
-        label_dir = dataset_root / "labels" / split
-        image_dir.mkdir(parents=True)
-        label_dir.mkdir(parents=True)
-
-        for index in range(2):
-            pixels = np.full((64, 64, 3), 40 + index * 20, dtype=np.uint8)
-            pixels[20:44, 18:46] = (190, 190, 190)
-            Image.fromarray(pixels).save(image_dir / f"sample-{index}.png")
-            (label_dir / f"sample-{index}.txt").write_text(
-                "0 0.5 0.5 0.4375 0.375\n",
-                encoding="utf-8",
-            )
-
-    config = root / "dataset.yaml"
-    config.write_text(
-        "\n".join(
-            (
-                "path: dataset",
-                "train: images/train",
-                "val: images/val",
-                "names:",
-                "  0: synthetic_defect",
-                "",
-            )
-        ),
-        encoding="utf-8",
-    )
-    return config
+from steel_defect.demo import run_demo
+from steel_defect.reports import read_predictions
+from steel_defect.workflows import predict, validate
 
 
-def test_cpu_training_and_validation_smoke(tmp_path: Path) -> None:
-    from ultralytics import YOLO
+def test_cpu_training_validation_and_prediction_smoke(tmp_path: Path) -> None:
+    root = run_demo(project=tmp_path / "runs")
+    assert root.parent == (tmp_path / "runs").resolve()
+    directory = root / "train"
+    best_weight = directory / "weights" / "best.pt"
+    assert best_weight.is_file()
+    snapshot = directory / "dataset.yaml"
+    args = yaml.safe_load((directory / "args.yaml").read_text(encoding="utf-8"))
+    assert Path(args["data"]) == snapshot
+    assert Path(yaml.safe_load(snapshot.read_text(encoding="utf-8"))["path"]) == root / "dataset"
+    summary = json.loads((root / "val/metrics.json").read_text(encoding="utf-8"))
+    assert 0 <= summary["map"] <= 1 and 0 <= summary["map50"] <= 1
 
-    config = _write_synthetic_dataset(tmp_path)
-    output_root = tmp_path / "runs"
+    # Re-evaluate without the source config and ensure old runs are not reused.
+    (root / "dataset.yaml").unlink()
+    options = dict(model=best_weight, project=str(root), device="cpu", imgsz=64)
+    validate(name="val", batch=2, workers=0, plots=False, verbose=False, **options)
+    assert (root / "val2/metrics.json").is_file()
 
-    with resolved_dataset_config_path(config) as resolved_config:
-        model = YOLO("yolov8n.yaml")
-        training = model.train(
-            data=str(resolved_config),
-            epochs=1,
-            imgsz=64,
-            batch=2,
-            workers=0,
-            device="cpu",
-            project=str(output_root),
-            name="train-smoke",
-            exist_ok=True,
-            plots=False,
-            verbose=False,
-        )
-
-        best_weight = Path(training.save_dir) / "weights" / "best.pt"
-        assert best_weight.is_file()
-
-        metrics = YOLO(str(best_weight)).val(
-            data=str(resolved_config),
-            split="val",
-            imgsz=64,
-            batch=2,
-            workers=0,
-            device="cpu",
-            project=str(output_root),
-            name="val-smoke",
-            plots=False,
-            verbose=False,
-        )
-
-    assert metrics.box.map >= 0
-    assert metrics.box.map50 >= 0
-    assert not (Path.cwd() / "runs" / "detect" / "train-smoke").exists()
+    predictions = root / "predict"
+    assert sorted(p.name for p in predictions.glob("*.png")) == ["sample-0.png", "sample-1.png"]
+    assert (predictions / "batch.csv").is_file()
+    assert read_predictions(predictions).image_count == 2
+    repeated = predict(name="predict", source=str(root / "dataset/images/val/sample-0.png"), **options)
+    assert repeated == root / "predict2"
+    assert read_predictions(repeated).image_count == 1
+    assert read_predictions(predictions).image_count == 2

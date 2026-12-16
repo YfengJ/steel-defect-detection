@@ -92,6 +92,18 @@ def test_validate_directory_source_accepts_existing_directory(tmp_path: Path) ->
     assert validate_directory_source(tmp_path, "图片目录") is None
 
 
+def test_empty_directory_input_does_not_select_working_directory():
+    assert validate_directory_source("") is not None
+
+
+def test_local_dataset_resolution_excludes_download_hook(tmp_path):
+    config = tmp_path / "dataset.yaml"
+    config.write_text("path: .\ndownload: ignored\n", encoding="utf-8")
+    with resolved_dataset_config_path(config) as resolved:
+        assert "download" not in load_dataset_config(resolved)
+    assert load_dataset_config(config)["download"] == "ignored"
+
+
 def test_validate_directory_source_reports_missing_directory(tmp_path: Path) -> None:
     message = validate_directory_source(tmp_path / "missing", "图片目录")
 
@@ -180,3 +192,15 @@ def test_validate_dataset_config_accepts_complete_layout(tmp_path: Path) -> None
     )
 
     assert validate_dataset_config(config) is None
+
+
+def test_evaluation_checks_selected_split_without_training_images(tmp_path):
+    config = tmp_path / "dataset.yaml"
+    config.write_text("train: images/train\nval: images/val\ntest: images/test\n", encoding="utf-8")
+    for directory in ("images/val", "labels/val", "images/test"):
+        (tmp_path / directory).mkdir(parents=True)
+    assert validate_dataset_config(config, split="val") is None
+    assert "test" in validate_dataset_config(config, split="test")
+    (tmp_path / "labels/test").mkdir()
+    assert validate_dataset_config(config, split="test") is None
+    assert "train" in validate_dataset_config(config)

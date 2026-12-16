@@ -54,14 +54,13 @@ learning-oriented open source project maintained in spare time.
 ## v0.3.0 - Reproducible Training Workflow
 
 - Provide a small sample `dataset.yaml` and clearer dataset layout checks.
-- Add a tiny runtime fixture or scripted public download for repeatable CPU
-  inference without committing assets.
+- [x] Provide a synthetic workflow with `python -m steel_defect demo` for
+  repeatable CPU training, validation and prediction without bundled assets.
 - Document recommended training presets for CPU, Apple Silicon MPS, and CUDA.
 
 ## v0.4.0 - Usability and Release Quality
 
-- Add a minimal demo dataset or scripted sample download that does not commit
-  dataset files.
+- Add a small walkthrough using a real image with documented redistribution rights.
 - Use the model card template for any released trained weights.
 - Add short demo media generated from public sample images.
 - Add a release checklist covering CI, docs, dataset instructions, and weight

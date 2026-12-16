@@ -103,6 +103,18 @@ generated results were not committed. This confirms model loading and one image
 prediction on MPS; it is not a training benchmark, and other models or operators
 may still require CPU fallback.
 
+### Application workflow check (2026-12-13)
+
+On an Apple M5 with Python 3.11.15 and PyTorch 2.5.1, the refactored workflows
+completed one epoch on MPS with `yolov8n.yaml`, two synthetic 64 px images per
+split, batch 2 and no data loader workers. The generated checkpoint was
+reloaded for validation, folder prediction (two output images) and video export
+(two frames decoded successfully). Inputs, outputs and weights were temporary.
+This checks execution only. See the baseline above for NEU-DET metrics.
+
+All four model commands accept `--device mps`. If the backend is unavailable,
+the CLI reports an error and suggests `--device cpu`.
+
 The vendored Ultralytics 8.0.182 loader is not compatible with the
 `torch.load(weights_only=True)` default introduced in PyTorch 2.6. The project
 therefore caps PyTorch below 2.6 and TorchVision below 0.21. Do not remove those
