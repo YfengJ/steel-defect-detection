@@ -1,4 +1,4 @@
-"""Argument parsing and console output for the four YOLO entry points."""
+"""Shared arguments and console output for module commands and legacy scripts."""
 
 from __future__ import annotations
 
@@ -52,9 +52,9 @@ def _confidence(value):
     return conf
 
 
-def _parser(description):
-    parser = argparse.ArgumentParser(description=description)
-    parser.add_argument("--device", help="运行设备，例如 cpu、mps、cuda 或 CUDA 编号 0")
+def _parser(description, *, prog=None, device=None):
+    parser = argparse.ArgumentParser(prog=prog, description=description)
+    parser.add_argument("--device", default=device, help="运行设备，例如 cpu、mps、cuda 或 CUDA 编号 0")
     return parser
 
 
@@ -67,8 +67,8 @@ def _add_confidence(parser):
     parser.add_argument("--conf", type=_confidence, default=0.25, help="置信度阈值")
 
 
-def parse_train_args(argv=None):
-    parser = _parser("Train a YOLOv8 steel surface defect detector.")
+def parse_train_args(argv=None, *, prog=None):
+    parser = _parser("Train a YOLOv8 steel surface defect detector.", prog=prog)
     parser.add_argument("--model", default="yolov8n.pt", help="预训练模型")
     parser.add_argument("--data", required=True, help="数据集 YAML 路径")
     parser.add_argument("--epochs", type=_positive, default=50, help="训练轮数")
@@ -80,8 +80,8 @@ def parse_train_args(argv=None):
     return parser.parse_args(argv)
 
 
-def parse_val_args(argv=None):
-    parser = _parser("Validate a trained YOLOv8 steel defect detection model.")
+def parse_val_args(argv=None, *, prog=None):
+    parser = _parser("Validate a trained YOLOv8 steel defect detection model.", prog=prog)
     parser.add_argument("--model", required=True, help="模型权重路径")
     parser.add_argument("--data", help="可选，覆盖模型中的 data 配置")
     parser.add_argument("--split", default="val", choices=["val", "test"], help="验证划分")
@@ -89,8 +89,8 @@ def parse_val_args(argv=None):
     return parser.parse_args(argv)
 
 
-def parse_predict_args(argv=None):
-    parser = _parser("Run YOLOv8 prediction on an image, video, or folder.")
+def parse_predict_args(argv=None, *, prog=None):
+    parser = _parser("Run YOLOv8 prediction on an image, video, or folder.", prog=prog)
     parser.add_argument("--model", required=True, help="模型路径")
     parser.add_argument("--source", required=True, help="图片/视频源")
     _add_confidence(parser)
@@ -100,8 +100,8 @@ def parse_predict_args(argv=None):
     return parser.parse_args(argv)
 
 
-def parse_video_args(argv=None):
-    parser = _parser("Run YOLOv8 inference on a video file or camera source.")
+def parse_video_args(argv=None, *, prog=None):
+    parser = _parser("Run YOLOv8 inference on a video file or camera source.", prog=prog)
     parser.add_argument("model", help="模型权重路径，例如 runs/detect/train_result/weights/best.pt")
     parser.add_argument("source", help="视频路径或摄像头编号，例如 0")
     parser.add_argument("--output", default="output.mp4", help="输出视频路径")
@@ -117,17 +117,17 @@ def _run(action, message, **kwargs):
         raise SystemExit(1) from error
 
 
-def train_main(argv=None):
+def train_main(argv=None, *, prog=None):
     freeze_support()
-    args = parse_train_args(argv)
+    args = parse_train_args(argv, prog=prog)
     print(f"模型: {args.model} · 数据: {args.data} · 轮数: {args.epochs} · 设备: {args.device or 'auto'}")
     directory = _run(train, "训练中断", **vars(args))
     print(f"训练流程结束，模型保存路径: {directory}")
 
 
-def val_main(argv=None):
+def val_main(argv=None, *, prog=None):
     freeze_support()
-    args = parse_val_args(argv)
+    args = parse_val_args(argv, prog=prog)
     summary = _run(validate, "验证出错", verbose=True, **vars(args))
     print("验证结果摘要")
     for label, key in (
@@ -145,8 +145,8 @@ def val_main(argv=None):
     print(METRICS_PREFIX + json.dumps(summary, ensure_ascii=False))
 
 
-def predict_main(argv=None):
-    args = parse_predict_args(argv)
+def predict_main(argv=None, *, prog=None):
+    args = parse_predict_args(argv, prog=prog)
     started = time.perf_counter()
     directory = _run(
         predict,
@@ -162,8 +162,8 @@ def predict_main(argv=None):
     print(f"结果已保存至: {directory}")
 
 
-def video_main(argv=None):
-    args = parse_video_args(argv)
+def video_main(argv=None, *, prog=None):
+    args = parse_video_args(argv, prog=prog)
     _run(
         VideoPredictor.run,
         "视频处理错误",
@@ -173,3 +173,39 @@ def video_main(argv=None):
         conf=args.conf,
         device=args.device,
     )
+
+
+def demo_main(argv=None, *, prog=None):
+    freeze_support()
+    parser = _parser("Check the full workflow on synthetic images. Defaults to CPU.", device="cpu", prog=prog)
+    parser.add_argument("--project", default="runs", help="演示输出根目录，每次生成独立子目录")
+    args = parser.parse_args(argv)
+    from .demo import run_demo
+
+    print("Synthetic workflow check only. These metrics do not measure steel defect accuracy.")
+    directory = _run(run_demo, "演示失败", **vars(args))
+    print(f"Demo complete: {directory}")
+
+
+def gui_main(argv=None, *, prog=None):
+    argparse.ArgumentParser(prog=prog, description="Launch the desktop application.").parse_args(argv)
+    from .desktop.app import main as launch
+
+    launch()
+
+
+def main(argv=None):
+    """Route to the same parsers as train.py, val.py, predict.py and video_predict.py."""
+    commands = {
+        "demo": demo_main,
+        "gui": gui_main,
+        "train": train_main,
+        "val": val_main,
+        "predict": predict_main,
+        "video": video_main,
+    }
+    parser = argparse.ArgumentParser(prog="python -m steel_defect", description="YOLOv8 steel surface defect detection")
+    parser.add_argument("command", choices=commands, help="Run a command with --help for its options.")
+    parser.add_argument("args", nargs=argparse.REMAINDER)
+    args = parser.parse_args(argv)
+    commands[args.command](args.args, prog=f"{parser.prog} {args.command}")
