@@ -5,7 +5,7 @@ from pathlib import Path
 
 import ttkbootstrap as ttk
 
-from ..classes import CLASS_MAP
+from ..classes import display_name
 from ..results import read_training_progress
 from .widgets import CHART_COLORS, MODEL_TYPES, YAML_TYPES
 
@@ -253,8 +253,7 @@ class TrainingPages:
             label.configure(text=f"{metrics.get(key, 0):.3f}")
         self.val_table.delete(*self.val_table.get_children())
         for row in metrics.get("classes", []):
-            zh = CLASS_MAP.get(row.get("id"))
-            name = f"{row['name']}（{zh}）" if zh else row["name"]
+            name = display_name(row["name"], bilingual=True)
             self.val_table.insert(
                 "",
                 "end",

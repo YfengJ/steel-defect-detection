@@ -18,7 +18,8 @@ from ..dataset import (
     validate_model_path,
     validate_video_source,
 )
-from ..results import find_result_image, parse_label_file, parse_metrics_line, summarize_batch
+from ..reports import read_predictions
+from ..results import parse_metrics_line
 from ..runtime import absolute_path, device_arg, parse_confidence, parse_positive_int, python_executable
 from ..video import video_capture, video_source
 from ..workflows import device_options, load_model
@@ -246,27 +247,31 @@ class TaskController:
             self._busy.discard(task)
             if returncode:
                 self._task_failed(f"{title}失败，请查看日志")
-            elif batch:
-                self._batch_result(source, run_dir)
-            else:
-                self._image_result(source, run_dir)
+                return
+            try:
+                report = read_predictions(run_dir)
+                if batch:
+                    self._batch_result(report, run_dir)
+                else:
+                    if len(report.images) != 1 or report.images[0].name != source.name:
+                        raise ValueError("报告与所选图片不一致。")
+                    self._image_result(report.images[0], run_dir)
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                self.view.log(f"无法读取检测结果：{error}", "ERROR")
+                self._task_failed(f"{title}报告不可用，请查看日志")
 
         self.processes.run(cmd, finish_callback=on_finish, task=task)
 
-    def _image_result(self, source, save_dir):
-        image = find_result_image(save_dir, source)
-        if image is None:
-            self.view.log("未找到结果图片", "WARNING")
-            self.view.update_status("未找到结果图片，请查看日志", "warning")
-            return
-        label = save_dir / "labels" / f"{source.stem}.txt"
-        detections = parse_label_file(label) if label.is_file() else []
+    def _image_result(self, result, save_dir):
+        image = save_dir / result.name
+        if not image.is_file():
+            raise FileNotFoundError(f"未找到结果图片：{image}")
+        detections = result.detections
         self.view.show_prediction_result(image, detections, save_dir)
         self.view.update_status(f"检测完成 · {len(detections)} 处缺陷", "success")
         self.view.show_toast("检测完成", f"发现 {len(detections)} 处缺陷", bootstyle="success")
 
-    def _batch_result(self, source, save_dir):
-        summary = summarize_batch(save_dir / "labels", source)
+    def _batch_result(self, summary, save_dir):
         self.view.show_batch_summary(summary, save_dir)
         self.view.update_status(f"批量检测完成 · {summary.image_count} 张图片", "success")
         self.view.show_toast("批量检测完成", f"{summary.defect_images} 张图片检出缺陷", bootstyle="success")
@@ -329,7 +334,12 @@ class TaskController:
                 self.video_loop_running = False
                 self._post(self._finish_video, error, frames)
 
-        Thread(target=worker, daemon=True).start()
+        try:
+            Thread(target=worker, daemon=True).start()
+        except RuntimeError as error:
+            self.video_loop_running = False
+            self.view.log(f"无法启动视频任务: {error}", "ERROR")
+            self._finish_video(str(error), 0)
 
     def _finish_video(self, error, frames):
         # Keep the start guard until all pending frame callbacks have run.

@@ -2,11 +2,13 @@
 
 import tkinter as tk
 from pathlib import Path
+from tkinter import filedialog
 
 import cv2
 import ttkbootstrap as ttk
 from PIL import Image
 
+from ..reports import export_batch_csv
 from ..results import batch_verdict, find_result_image, format_conf
 from ..video import video_capture
 from .widgets import CHART_COLORS, IMAGE_TYPES, VIDEO_TYPES
@@ -116,15 +118,27 @@ class InspectionPages:
             form, text="开始批量检测", command=self.tasks.start_batch_prediction, bootstyle="primary", padding=(10, 9)
         )
         self.batch_button.pack(fill="x")
+        actions = self.frame(form)
+        actions.pack(fill="x", pady=(8, 0))
+        actions.columnconfigure((0, 1), weight=1, uniform="actions")
         self.batch_open = ttk.Button(
-            form,
+            actions,
             text="打开输出目录",
             state="disabled",
             bootstyle="secondary",
             padding=(10, 7),
             command=lambda: self._open_output(self._last_batch_dir),
         )
-        self.batch_open.pack(fill="x", pady=(8, 0))
+        self.batch_open.grid(row=0, column=0, sticky="ew", padx=(0, 4))
+        self.batch_report = ttk.Button(
+            actions,
+            text="导出 CSV",
+            state="disabled",
+            bootstyle="secondary-outline",
+            padding=(10, 7),
+            command=self._export_batch,
+        )
+        self.batch_report.grid(row=0, column=1, sticky="ew", padx=(4, 0))
         self._last_batch_dir = None
 
         card, verdict = self.card(left, "结论")
@@ -166,6 +180,7 @@ class InspectionPages:
         self._last_batch = summary
         self._last_batch_dir = output_dir
         self.batch_open.configure(state="normal" if Path(output_dir).is_dir() else "disabled")
+        self.batch_report.configure(state="normal" if summary.image_count else "disabled")
         self.batch_images.configure(text=str(summary.image_count))
         self.batch_defect_images.configure(text=str(summary.defect_images))
         self.batch_total.configure(text=str(summary.total_defects))
@@ -178,6 +193,27 @@ class InspectionPages:
                 "", "end", values=(image.name, len(image.detections), image.top_class, format_conf(image.max_conf))
             )
         self._draw_batch_charts()
+
+    def _export_batch(self):
+        summary = self._last_batch
+        if summary is None:
+            return
+        path = filedialog.asksaveasfilename(
+            parent=self.master,
+            title="导出批量检测报告",
+            initialdir=str(self._last_batch_dir),
+            initialfile="batch.csv",
+            defaultextension=".csv",
+            filetypes=[("CSV", "*.csv")],
+        )
+        if not path:
+            return
+        try:
+            export_batch_csv(Path(path), summary)
+        except OSError as error:
+            self.show_validation_error(f"无法导出报告，请检查目录权限或关闭已打开的文件。{error}")
+            return
+        self.show_toast("报告已导出", f"{summary.image_count} 张图片", bootstyle="success")
 
     def _open_batch_row(self, _event):
         selection = self.batch_table.selection()

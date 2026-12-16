@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .reports import save_metrics
-from .results import metrics_summary
+from .reports import save_metrics, save_predictions
+from .results import list_images, metrics_summary
 
 
 def device_options(device: str | None) -> dict:
@@ -56,9 +56,16 @@ def validate(*, model, data=None, split="val", device=None, **options) -> dict:
 
 def predict(*, model, source, project, name, conf=0.25, device=None, **options) -> Path:
     """Stream outputs to disk without retaining every decoded image or video frame."""
+    if isinstance(source, (str, Path)) and Path(source).is_dir():
+        stems = set()
+        for image in list_images(Path(source)):
+            stem = image.stem.casefold()
+            if stem in stems:
+                raise ValueError(f"图片同名会混写 YOLO 标签：{image.stem}.txt。请先修改文件名。")
+            stems.add(stem)
     options.update(device_options(device))
     detector = load_model(model)
-    # The desktop report relies on the image and confidence-bearing labels.
+    # YOLO appends to existing txt files, so never reuse an old prediction run.
     results = detector.predict(
         source=source,
         project=project,
@@ -68,10 +75,8 @@ def predict(*, model, source, project, name, conf=0.25, device=None, **options) 
         save=True,
         save_txt=True,
         save_conf=True,
-        exist_ok=True,
+        exist_ok=False,
         verbose=False,
         **options,
     )
-    for _ in results:
-        pass
-    return Path(detector.predictor.save_dir).absolute()
+    return save_predictions(results, detector.predictor)

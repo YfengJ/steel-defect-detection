@@ -24,7 +24,9 @@ def test_prediction_consumes_entire_stream_and_keeps_gui_labels(monkeypatch, tmp
             processed.append(number)
             yield number
 
-    model = SimpleNamespace(predict=stream, predictor=SimpleNamespace(save_dir=tmp_path))
+    model = SimpleNamespace(
+        predict=stream, predictor=SimpleNamespace(save_dir=tmp_path, dataset=SimpleNamespace(mode="video"))
+    )
     monkeypatch.setattr(workflows, "load_model", lambda path: model)
     predict.main(["--model", "local.pt", "--source", "samples", "--save", "--save_txt", "--device", "cpu"])
     assert processed == list(range(5))

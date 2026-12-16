@@ -1,5 +1,6 @@
 """Exercise production task callbacks without importing the Tk application."""
 
+import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -9,6 +10,7 @@ import pytest
 
 from steel_defect import video
 from steel_defect.desktop import processes, tasks
+from steel_defect.reports import PREDICTIONS
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -215,9 +217,10 @@ def test_prediction_report_finds_result_with_original_suffix(gui, tmp_path):
     gui.start_prediction()
     cmd = gui.processes.run.call_args.args[0]
     save_dir = runs_dir / cmd[cmd.index("--name") + 1]
-    (save_dir / "labels").mkdir(parents=True)
+    save_dir.mkdir(parents=True)
     (save_dir / "sample.bmp").write_bytes(b"result")
-    (save_dir / "labels" / "sample.txt").write_text("0 0.5 0.5 0.1 0.1 0.9\n", encoding="utf-8")
+    detection = dict(cls_id=5, name="crazing", x=0.5, y=0.5, w=0.1, h=0.1, conf=0.9)
+    (save_dir / PREDICTIONS).write_text(json.dumps(dict(name="sample.bmp", detections=[detection])), encoding="utf-8")
     gui.processes.run.call_args.kwargs["finish_callback"](0)
 
     image_path, detections, reported_dir = gui.view.show_prediction_result.call_args.args
@@ -232,11 +235,37 @@ def test_batch_without_detections_still_reports(gui, tmp_path):
     gui.processes.run = Mock()
 
     gui.start_batch_prediction()
+    cmd = gui.processes.run.call_args.args[0]
+    save_dir = tmp_path / "runs" / cmd[cmd.index("--name") + 1]
+    save_dir.mkdir(parents=True)
+    (save_dir / PREDICTIONS).write_text('{"name":"sample.jpg","detections":[]}\n', encoding="utf-8")
     gui.processes.run.call_args.kwargs["finish_callback"](0)
 
     summary, _output_dir = gui.view.show_batch_summary.call_args.args
-    assert summary.total_defects == 0
+    assert summary.total_defects == 0 and summary.image_count == 1
     assert gui.view.update_status.call_args.args[1] == "success"
+
+
+def test_missing_report_is_not_reported_as_zero_detections(gui):
+    _set_inputs(gui)
+    gui.processes.run = Mock()
+    gui.start_batch_prediction()
+    gui.processes.run.call_args.kwargs["finish_callback"](0)
+    gui.view.show_batch_summary.assert_not_called()
+    gui.view.show_toast.assert_not_called()
+    assert gui.view.update_status.call_args.args[1] == "danger"
+    gui.start_batch_prediction()
+    assert gui.processes.run.call_count == 2
+
+
+def test_video_thread_failure_restores_controls(gui, monkeypatch):
+    monkeypatch.setattr(tasks, "Thread", Mock(side_effect=RuntimeError("thread failed")))
+    gui.view.video_model.get.return_value = "local.pt"
+    gui.view.video_conf.get.return_value = 0.3
+    gui.view.video_device.get.return_value = "cpu"
+    gui.run_video_inference("0")
+    assert not gui.video_worker_active and not gui.video_loop_running
+    gui.view.on_video_finished.assert_called_once_with("thread failed")
 
 
 def test_video_drops_frames_while_ui_is_busy(gui, monkeypatch):
