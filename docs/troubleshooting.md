@@ -39,7 +39,10 @@ If an error mentions a missing dataset under an unrelated worktree or user
 directory, first update to v0.1.3 or newer. Earlier scripts passed relative
 dataset roots directly to Ultralytics 8.0.182, which resolves them against its
 global `datasets_dir` setting. Current `train.py` and `val.py` generate a
-temporary absolute-path configuration without modifying your source YAML.
+resolved configuration without modifying your source YAML. Training stores a
+snapshot in its run directory. It contains absolute local paths, not the data.
+If a checkpoint points to a missing temporary file or a previous computer,
+supply a local override: `python val.py --model best.pt --data dataset.yaml`.
 
 Also confirm the configured paths locally:
 

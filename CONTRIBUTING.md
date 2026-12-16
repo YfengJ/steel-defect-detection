@@ -63,8 +63,8 @@ The Tk application owns the widgets in `steel_defect/desktop/`. The task
 controller snapshots form inputs on the main thread and delegates child
 processes to `ProcessRunner`. Background jobs post callbacks to the main
 thread. Test task logic directly without Tk, and exercise the actual window
-in the single lifecycle test. Keep the `METRICS_JSON ` line in sync with
-`steel_defect/results.py`.
+in the single lifecycle test. Keep the `METRICS_JSON` line and `metrics.json`
+consistent. Image reports and CSV export live in `steel_defect/reports.py`.
 
 ## Required Checks
 
@@ -82,7 +82,8 @@ python -m compileall .
 The training smoke test creates two synthetic images per split, trains a
 YOLOv8n model for one epoch at 64 px on CPU, and validates the generated
 checkpoint. It also verifies that both prediction images are written.
-All data and outputs use pytest's temporary directory.
+All data and outputs use pytest's temporary directory. Run the same workflow
+with `python -m steel_defect demo` to retain the artifacts for inspection.
 
 Python 3.10 is the CI baseline. CI runs the same checks on Ubuntu and Windows.
 Platform-specific changes should also include the local environment and manual

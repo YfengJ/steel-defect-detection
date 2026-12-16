@@ -2,6 +2,12 @@
 
 Datasets must be prepared locally. Do not commit dataset files, generated labels, training runs, or model weights to this repository.
 
+The application expects a local dataset. When you pass `--data`, it resolves
+relative roots from the YAML's location and removes any `download` hook from
+the configuration passed to YOLO. The original file is unchanged. Prepare the
+images and labels before running the command. Check local paths in snapshots
+before sharing run metadata.
+
 ## Expected Task
 
 This project is configured for YOLO object detection of six NEU-DET steel surface defect classes:
